@@ -30,7 +30,12 @@ typedef struct {
     char web_password[65]; // HTTP Basic Auth password for the config web UI; empty = no auth required
     bool screensaver_enabled; // true = idle GIF after 60s (default); false = live status screen instead
     int16_t tz_offset_minutes; // UTC offset for NTP time / ETA finish-time display, e.g. +330 for IST
+    // ---- fields above: EEPROM layout 0x20261009; add new fields below only ----
+    char tz_posix[48]; // POSIX TZ rule with DST, e.g. "CET-1CEST,M3.5.0,M10.5.0/3"; empty = use tz_offset_minutes
 } knomi_config_t;
+
+// size of the 0x20261009 layout, for migrating older EEPROM contents
+#define KNOMI_CONFIG_V1_SIZE offsetof(knomi_config_t, tz_posix)
 
 typedef struct {
     int32_t rssi[SCAN_SSIDS_NUM]; // RSSI returned RSSI values
@@ -68,7 +73,10 @@ extern knomi_wifi_scan_t wifi_scan;
 
 
 void knomi_config_require_change(uint16_t require);
-void wifi_scan_refresh_set_callback(p_function_t cb);
+// bumped by the wifi task each time a scan finishes
+uint32_t wifi_scan_generation(void);
+// apply knomi_config's timezone (POSIX rule or fixed offset) and start NTP
+void wifi_apply_time(void);
 wifi_auth_mode_t wifi_get_ahth_mode_from_scanned_list(void);
 
 void knomi_factory_reset(void);

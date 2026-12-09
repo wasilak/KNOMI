@@ -8,21 +8,30 @@ void lv_btn_init(void) {
     Button_Init(BOOT_PIN);
 }
 
-void lv_test_wifi_ssid_update(void) {
-    lv_label_set_text(ui_label_ssid1, wifi_scan.ssid[0]);
-    lv_label_set_text(ui_label_ssid2, wifi_scan.ssid[1]);
-    lv_label_set_text(ui_label_ssid3, wifi_scan.ssid[2]);
-}
+// the scan finishes on the wifi task; the labels are updated here, on the
+// LVGL task, once the scan counter moves (LVGL is not thread-safe)
+static bool test_scan_pending = false;
+static uint32_t test_scan_generation = 0;
 
 void lv_test_sensor_btn_ok(lv_event_t * e) {
     lv_label_set_text(ui_label_ssid1, " ");
     lv_label_set_text(ui_label_ssid2, " ");
     lv_label_set_text(ui_label_ssid3, " ");
+    test_scan_generation = wifi_scan_generation();
+    test_scan_pending = true;
     knomi_config_require_change(WEB_POST_WIFI_REFRESH);
-    wifi_scan_refresh_set_callback(lv_test_wifi_ssid_update);
+}
+
+static void lv_test_wifi_ssid_poll(void) {
+    if (!test_scan_pending || wifi_scan_generation() == test_scan_generation) return;
+    test_scan_pending = false;
+    lv_label_set_text(ui_label_ssid1, wifi_scan.ssid[0]);
+    lv_label_set_text(ui_label_ssid2, wifi_scan.ssid[1]);
+    lv_label_set_text(ui_label_ssid3, wifi_scan.ssid[2]);
 }
 
 void lv_loop_btn_event(void) {
+    lv_test_wifi_ssid_poll();
     v_btn_t btn = Button_GetAction(BOOT_PIN);
 
     if (btn != BTN_IDLE) {

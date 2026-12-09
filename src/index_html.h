@@ -528,7 +528,7 @@ text-align: center;">
           </label>
           <label class="ant-form-item-row">
               <span>AP PWD:&nbsp</span>
-              <input type="text" id ="ap-pwd" name="ap_password" $ap_password$ minlength="6" maxlength="64">
+              <input type="text" id ="ap-pwd" name="ap_password" $ap_password$ minlength="8" maxlength="64" placeholder="empty = open AP, else 8+ chars">
           </label>
           <label class="ant-form-item-row">
               <span>Hostname:&nbsp</span>
@@ -550,6 +550,11 @@ text-align: center;">
               <span>Timezone (UTC offset, hours):&nbsp</span>
               <input type="text" id="tz_offset" name="tz_offset" $tz_offset$ maxlength="6" placeholder="e.g. 1 or -5 or 5.5">
               <span style="font-size: 0.8rem; color: grey;">Used for the printing screen's estimated finish time.</span>
+          </label>
+          <label class="ant-form-item-row">
+              <span>Timezone rule (POSIX, with DST):&nbsp</span>
+              <input type="text" id="tz_posix" name="tz_posix" $tz_posix$ maxlength="47" placeholder="e.g. CET-1CEST,M3.5.0,M10.5.0/3">
+              <span style="font-size: 0.8rem; color: grey;">Optional. Switches summer/winter time automatically; overrides the UTC offset above.</span>
           </label>
           <label class="ant-form-item-row">
               <span>Theme Color:&nbsp</span>
@@ -575,12 +580,20 @@ text-align: center;">
       <div class="card">
         <a href="/config/export"><input type="submit" style="background-color: #209ADE" id="sys-btn" value="Download Config Backup"></a>
         <span style="width: 10px;"></span>
-        <form id="config-import-form" name="config-import-form" action="/config/import" method="POST" enctype="multipart/form-data">
-            <input type="file" id="config-import-file" name="config" accept=".json" style="display:none"
-                   onchange="document.getElementById('config-import-form').submit()">
-            <input type="submit" style="background-color: #209ADE" id="sys-btn" value="Restore Config Backup"
-                   onclick="event.preventDefault(); document.getElementById('config-import-file').click();">
-        </form>
+        <input type="file" id="config-import-file" accept=".json" style="display:none" onchange="importConfig(this)">
+        <input type="submit" style="background-color: #209ADE" id="sys-btn" value="Restore Config Backup"
+               onclick="document.getElementById('config-import-file').click();">
+        <script>
+          // the device expects the JSON file as the raw request body
+          function importConfig(input) {
+            const file = input.files[0];
+            if (!file) return;
+            fetch('/config/import', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: file})
+              .then(r => r.text().then(t => alert((r.ok ? '' : 'Import failed: ') + t.replace(/<[^>]*>/g, ' '))))
+              .catch(e => alert('Import failed: ' + e));
+            input.value = '';
+          }
+        </script>
       </div>
     </div>
     <div class="card-grid">

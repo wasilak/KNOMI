@@ -35,6 +35,61 @@ public:
   }
 };
 
+// Keeps Origin/Referer on every request (this server drops headers no
+// handler asked for) so same_origin() can see them. Never handles anything.
+class KeepOriginHeaders : public AsyncWebHandler {
+public:
+  bool canHandle(AsyncWebServerRequest *request) {
+    request->addInterestingHeader("Origin");
+    request->addInterestingHeader("Referer");
+    return false;
+  }
+};
+
+// text placed into the page must be escaped: scanned SSIDs are chosen by
+// whoever runs a network nearby, and stored names end up in attributes
+static String html_escape(const char * s) {
+    String out;
+    for (; *s; s++) {
+        switch (*s) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            case '\'': out += "&#39;"; break;
+            default: out += *s;
+        }
+    }
+    return out;
+}
+
+static String attr_value(const char * s) {
+    return String("value=\"") + html_escape(s) + "\"";
+}
+
+static bool web_auth_ok(AsyncWebServerRequest *request) {
+    return !knomi_config.web_password[0] || request->authenticate(WEB_AUTH_USERNAME, knomi_config.web_password);
+}
+
+// CSRF guard for state-changing requests: a browser always sends Origin
+// (or at least Referer) on cross-site POSTs. Tools like curl send neither.
+static bool same_origin(AsyncWebServerRequest *request) {
+    String self = "http://" + request->host();
+    if (request->hasHeader("Origin")) {
+        return request->header("Origin") == self;
+    }
+    if (request->hasHeader("Referer")) {
+        String ref = request->header("Referer");
+        return ref == self || ref.startsWith(self + "/");
+    }
+    return true;
+}
+
+static bool ota_auth_check(AsyncWebServerRequest *request) {
+    if (request->method() == HTTP_POST && !same_origin(request)) return false;
+    return web_auth_ok(request);
+}
+
 // This function will populate variables on the main html index page.
 // Variables include WiFi SSIDs/RSSIs and the current mode.
 String knomi_html_processor(const String& var){
@@ -42,7 +97,7 @@ String knomi_html_processor(const String& var){
     if (var == "wifi_list") {
         for (uint8_t i = 0; i < wifi_scan.count; i++) {
             value += R"rawliteral(<tr class="showpop" data-modal="modalOne"> <td class="ssid" >)rawliteral";
-            value += wifi_scan.ssid[i];
+            value += html_escape(wifi_scan.ssid[i]);
             value += "</td> <td>";
             value += wifi_scan.rssi[i];
             value += "</td> <td>";
@@ -58,17 +113,13 @@ String knomi_html_processor(const String& var){
         if (idx < MAX_PRINTERS) {
             printer_profile_t * p = &knomi_config.printers[idx];
             if (field == "name") {
-                String name = p->name;
-                value = (name.isEmpty() ? "" : "value=") + name;
+                value = attr_value(p->name);
             } else if (field == "ip") {
-                String ip = p->ip;
-                value = (ip.isEmpty() ? "" : "value=") + ip;
+                value = attr_value(p->ip);
             } else if (field == "port") {
-                String port = p->port;
-                value = (port.isEmpty() ? "" : "value=") + port;
+                value = attr_value(p->port);
             } else if (field == "tool") {
-                String tool = p->tool;
-                value = (tool.isEmpty() ? "" : "value=") + tool;
+                value = attr_value(p->tool);
             } else if (field == "active") {
                 value = (knomi_config.active_printer == idx) ? "checked" : "";
             }
@@ -86,16 +137,16 @@ String knomi_html_processor(const String& var){
         uint8_t b8 = (c.ch.blue  * 255 + 15) / 31;
         char buf[8];
         snprintf(buf, sizeof(buf), "#%02X%02X%02X", r8, g8, b8);
-        value = String("value=") + buf;
+        value = attr_value(buf);
     } else if (var == "info_sta_ip") {
         value = WiFi.localIP().toString();
     } else if (var == "info_ap_ip") {
         value = WiFi.softAPIP().toString();
     } else if (var == "info_local") {
-        value = String(knomi_config.hostname) + ".local";
+        value = html_escape(knomi_config.hostname) + ".local";
     } else if (var == "info_host") {
         printer_profile_t * active = &knomi_config.printers[knomi_config.active_printer];
-        value = String(active->ip) + ":" + String(active->port);
+        value = html_escape(active->ip) + ":" + html_escape(active->port);
     } else if (var == "info_fw_version") {
         value = FW_VERSION;
     } else if (var == "info_heap") {
@@ -116,16 +167,15 @@ String knomi_html_processor(const String& var){
         } else {
             snprintf(buf, sizeof(buf), "%.2f", hours);
         }
-        value = String("value=") + buf;
+        value = attr_value(buf);
+    } else if (var == "tz_posix") {
+        value = attr_value(knomi_config.tz_posix);
     } else if (var == "ap_ssid") {
-        String ap_ssid = knomi_config.ap_ssid;
-        value = (ap_ssid.isEmpty() ? "" : "value=") + ap_ssid;
+        value = attr_value(knomi_config.ap_ssid);
     } else if (var == "ap_password") {
-        String ap_pwd = knomi_config.ap_pwd;
-        value = (ap_pwd.isEmpty() ? "" : "value=") + ap_pwd;
+        value = attr_value(knomi_config.ap_pwd);
     } else if (var == "hostname") {
-        String hostname = knomi_config.hostname;
-        value = hostname.isEmpty() ? "" : "value=" + hostname;
+        value = attr_value(knomi_config.hostname);
     } else if (var == "web_password_status") {
         // never echo the actual password back - only whether one is set
         value = knomi_config.web_password[0]
@@ -201,13 +251,6 @@ web_post_info_t web_post_info[] = {
     },
 };
 
-static AsyncWebServerRequest * wifi_refresh_request = NULL;
-void webserver_wifi_refresh_callback(void) {
-    if (wifi_refresh_request == NULL) return;
-    wifi_refresh_request->send_P(200, "text/html", index_html, knomi_html_processor);
-    wifi_refresh_request = NULL;
-}
-
 void webserver_setup(void) {
 
     if(!MDNS.begin(knomi_config.hostname)) {
@@ -215,6 +258,8 @@ void webserver_setup(void) {
     } else {
         Serial.println("mDNS start ok!");
     }
+    server.addHandler(new KeepOriginHeaders()); // must be first
+    AsyncElegantOTA.setAuthCheck(ota_auth_check);
     AsyncElegantOTA.begin(&server);
 
     server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest *request){
@@ -223,14 +268,16 @@ void webserver_setup(void) {
     });
 
     server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){
-        if (knomi_config.web_password[0] && !request->authenticate(WEB_AUTH_USERNAME, knomi_config.web_password))
+        if (!web_auth_ok(request))
             return request->requestAuthentication();
         request->send_P(200, "text/html", index_html, knomi_html_processor);
     });
 
     server.on("/", HTTP_POST, [](AsyncWebServerRequest *request){
-        if (knomi_config.web_password[0] && !request->authenticate(WEB_AUTH_USERNAME, knomi_config.web_password))
+        if (!web_auth_ok(request))
             return request->requestAuthentication();
+        if (!same_origin(request))
+            return request->send(403, "text/plain", "Cross-site request refused");
 
         // widened from uint8_t: all 8 low bits are already taken by the existing
         // WEB_POST_* flags, so a uint8_t here would silently truncate any flag
@@ -240,8 +287,14 @@ void webserver_setup(void) {
         int paramsNr = request->params();
         for (int i = 0; i < paramsNr; i++) {
             AsyncWebParameter* p = request->getParam(i);
-            Serial.printf("name: %s\r\n", p->name().c_str());
-            Serial.printf("value: %s\r\n", p->value().c_str());
+            // names only: values include Wi-Fi and web passwords
+            Serial.printf("param: %s\r\n", p->name().c_str());
+
+            // reject values the Wi-Fi stack can't use: an unknown mode
+            // turned Wi-Fi off completely, a 1-7 char AP password made
+            // softAP() fail so even the fallback AP was gone
+            if (p->name() == "mode" && p->value() != "ap" && p->value() != "sta" && p->value() != "apsta") continue;
+            if (p->name() == "ap_password" && p->value().length() > 0 && p->value().length() < 8) continue;
 
             for (uint8_t i = 0; i < ACOUNT(web_post_info); i++) {
                 if (strcmp(web_post_info[i].name, p->name().c_str()) == 0) {
@@ -279,11 +332,22 @@ void webserver_setup(void) {
 
             AsyncWebParameter * p_tz = request->getParam("tz_offset", true);
             if (p_tz && p_tz->value().length() > 0) {
-                int16_t new_tz_minutes = (int16_t)(p_tz->value().toFloat() * 60.0f);
+                float tz_h = p_tz->value().toFloat();
+                if (tz_h < -12.0f) tz_h = -12.0f;
+                if (tz_h > 14.0f) tz_h = 14.0f;
+                int16_t new_tz_minutes = (int16_t)lroundf(tz_h * 60.0f);
                 if (new_tz_minutes != knomi_config.tz_offset_minutes) {
                     knomi_config.tz_offset_minutes = new_tz_minutes;
                     post_require |= WEB_POST_TIMEZONE;
                 }
+            }
+
+            // POSIX TZ rule (with DST); empty = fixed offset above
+            AsyncWebParameter * p_tz_posix = request->getParam("tz_posix", true);
+            if (p_tz_posix && p_tz_posix->value().length() < sizeof(knomi_config.tz_posix)
+                && strcmp(p_tz_posix->value().c_str(), knomi_config.tz_posix) != 0) {
+                strlcpy(knomi_config.tz_posix, p_tz_posix->value().c_str(), sizeof(knomi_config.tz_posix));
+                post_require |= WEB_POST_TIMEZONE;
             }
 
             // <input type="color"> always submits "#rrggbb" - only the data
@@ -355,7 +419,7 @@ void webserver_setup(void) {
         knomi_config_require_change(post_require);
 
         if (post_require & WEB_POST_WIFI_CONFIG_STA) {
-            String sta_ssid = knomi_config.sta_ssid;
+            String sta_ssid = html_escape(knomi_config.sta_ssid);
             // password intentionally not echoed back in the response
             request->send(200, "text/html", "SSID: " + sta_ssid + \
                     "<br>The BTT KNOMI will now attempt to connect to the specified network.<br>If it fails after 15s then this access point will be re-launched and you can connect to it to try again. <br><a href=\"/\">Return to Home Page</a>");
@@ -364,8 +428,12 @@ void webserver_setup(void) {
         } else if (post_require & WEB_POST_RESTART){
             request->send(200, "text/html", "KNOMI is restarting, please wait for the restart to complete and re-establish the connection. <br><a href=\"/\">Return to Home Page</a>");
         } else if (post_require & WEB_POST_WIFI_REFRESH) {
-            wifi_refresh_request = request;
-            wifi_scan_refresh_set_callback(webserver_wifi_refresh_callback);
+            // the scan runs on the wifi task; answer now and let the page
+            // reload once it is done (holding the request pointer until
+            // then crashed if the browser had gone away)
+            request->send(200, "text/html",
+                    "<html><head><meta http-equiv=\"refresh\" content=\"5;url=/\" /></head><body>"
+                    "Scanning for networks...</body></html>");
         } else if (post_require & (WEB_POST_MOONRAKER | WEB_POST_SCREENSAVER | WEB_POST_WEB_PASSWORD | WEB_POST_TIMEZONE | LOCAL_POST_LV_THEME_COLOR)) {
             // unlike WiFi/hostname changes, these are read straight out of
             // knomi_config on every poll/request - no restart needed, so say
@@ -388,14 +456,13 @@ void webserver_setup(void) {
     // isn't an inadvertent leak. Still: treat the exported file like a
     // password manager export, don't share it.
     server.on("/config/export", HTTP_GET, [](AsyncWebServerRequest *request){
-        if (knomi_config.web_password[0] && !request->authenticate(WEB_AUTH_USERNAME, knomi_config.web_password))
+        if (!web_auth_ok(request))
             return request->requestAuthentication();
 
-        DynamicJsonDocument doc(1024);
-        // not load-bearing today (every field is read with a default on
-        // import, so an old backup against newer firmware already degrades
-        // gracefully) - here so a future breaking change to a field's
-        // *meaning* (not just presence) has somewhere to branch on
+        // up to ~700 B of strings plus ~40 slots: 1024 dropped fields silently
+        DynamicJsonDocument doc(3072);
+        // every field is read with a default on import, so old backups load
+        // on newer firmware; bump this only if a field changes meaning
         doc["schema_version"] = 1;
         doc["sta_ssid"] = knomi_config.sta_ssid;
         doc["sta_pwd"] = knomi_config.sta_pwd;
@@ -417,6 +484,9 @@ void webserver_setup(void) {
         doc["web_password"] = knomi_config.web_password;
         doc["screensaver_enabled"] = knomi_config.screensaver_enabled;
         doc["tz_offset_minutes"] = knomi_config.tz_offset_minutes;
+        doc["tz_posix"] = knomi_config.tz_posix;
+        if (doc.overflowed())
+            return request->send(500, "text/plain", "Config too large to export");
 
         String json;
         serializeJson(doc, json);
@@ -425,36 +495,39 @@ void webserver_setup(void) {
         request->send(response);
     });
 
+    // Restore: the page sends the JSON file as the raw request body
+    // (Content-Type: application/json). The body is buffered per request in
+    // request->_tempObject (freed by the request), auth is checked before
+    // buffering, and the response says whether the import worked.
     server.on("/config/import", HTTP_POST,
         [](AsyncWebServerRequest *request){
-            if (knomi_config.web_password[0] && !request->authenticate(WEB_AUTH_USERNAME, knomi_config.web_password))
+            if (!web_auth_ok(request))
                 return request->requestAuthentication();
-            request->send(200, "text/html",
-                    "KNOMI is restarting to apply the restored config. <br><a href=\"/\">Return to Home Page</a>");
-        },
-        NULL,
-        [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
-            // whole file arrives in one shot in practice (config JSON is well
-            // under a TCP segment), but buffer across calls to be safe
-            static String body;
-            if (index == 0) body = "";
-            body += String((const char *)data, len);
-            if (index + len != total) return; // more chunks still coming
+            if (!same_origin(request))
+                return request->send(403, "text/plain", "Cross-site request refused");
+            char * body = (char *)request->_tempObject;
+            if (body == NULL)
+                return request->send(400, "text/plain", "No config received (send the JSON file as the request body, max 4 KB)");
 
-            if (knomi_config.web_password[0] && !request->authenticate(WEB_AUTH_USERNAME, knomi_config.web_password))
-                return; // response already rejected by the request handler above
-
-            DynamicJsonDocument doc(1024);
+            DynamicJsonDocument doc(3072);
             DeserializationError err = deserializeJson(doc, body);
             if (err) {
                 Serial.printf("config import: parse error: %s\r\n", err.c_str());
-                return;
+                return request->send(400, "text/plain", String("Invalid config file: ") + err.c_str());
             }
+            const char * mode = doc["mode"] | "sta";
+            if (strcmp(mode, "ap") && strcmp(mode, "sta") && strcmp(mode, "apsta"))
+                return request->send(400, "text/plain", "Invalid config file: bad mode");
+            const char * ap_pwd = doc["ap_pwd"] | "";
+            if (strlen(ap_pwd) > 0 && strlen(ap_pwd) < 8)
+                return request->send(400, "text/plain", "Invalid config file: AP password must be empty or 8+ characters");
+
             strlcpy(knomi_config.sta_ssid, doc["sta_ssid"] | "", sizeof(knomi_config.sta_ssid));
             strlcpy(knomi_config.sta_pwd, doc["sta_pwd"] | "", sizeof(knomi_config.sta_pwd));
             knomi_config.sta_auth = (wifi_auth_mode_t)(int)(doc["sta_auth"] | (int)WIFI_AUTH_WPA2_PSK);
+            if (knomi_config.sta_auth >= WIFI_AUTH_MAX) knomi_config.sta_auth = WIFI_AUTH_WPA2_PSK;
             strlcpy(knomi_config.ap_ssid, doc["ap_ssid"] | AP_SSID, sizeof(knomi_config.ap_ssid));
-            strlcpy(knomi_config.ap_pwd, doc["ap_pwd"] | "", sizeof(knomi_config.ap_pwd));
+            strlcpy(knomi_config.ap_pwd, ap_pwd, sizeof(knomi_config.ap_pwd));
             strlcpy(knomi_config.hostname, doc["hostname"] | HOSTNAME, sizeof(knomi_config.hostname));
             JsonArray printers = doc["printers"].as<JsonArray>();
             for (uint8_t i = 0; i < MAX_PRINTERS && i < printers.size(); i++) {
@@ -465,13 +538,28 @@ void webserver_setup(void) {
             }
             knomi_config.active_printer = doc["active_printer"] | 0;
             if (knomi_config.active_printer >= MAX_PRINTERS) knomi_config.active_printer = 0;
-            strlcpy(knomi_config.mode, doc["mode"] | "sta", sizeof(knomi_config.mode));
+            strlcpy(knomi_config.mode, mode, sizeof(knomi_config.mode));
             knomi_config.theme_color.full = doc["theme_color"] | lv_color_hex(LV_DEFAULT_COLOR).full;
             strlcpy(knomi_config.web_password, doc["web_password"] | "", sizeof(knomi_config.web_password));
             knomi_config.screensaver_enabled = doc["screensaver_enabled"] | true;
-            knomi_config.tz_offset_minutes = doc["tz_offset_minutes"] | 0;
+            int tz = doc["tz_offset_minutes"] | 0;
+            knomi_config.tz_offset_minutes = (int16_t)constrain(tz, -720, 840);
+            strlcpy(knomi_config.tz_posix, doc["tz_posix"] | "", sizeof(knomi_config.tz_posix));
 
+            request->send(200, "text/html",
+                    "Config restored. KNOMI is restarting. <br><a href=\"/\">Return to Home Page</a>");
             knomi_config_require_change(EEPROM_PARA_CHANGED | WEB_POST_RESTART);
+        },
+        NULL,
+        [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
+            if (index == 0) {
+                // no buffering for unauthenticated or oversized requests
+                if (!web_auth_ok(request) || total > 4096) return;
+                request->_tempObject = calloc(total + 1, 1);
+            }
+            char * body = (char *)request->_tempObject;
+            if (body == NULL || index + len > total) return;
+            memcpy(body + index, data, len);
         }
     );
 

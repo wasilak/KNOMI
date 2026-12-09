@@ -31,6 +31,10 @@ class AsyncElegantOtaClass{
     public:
         void
             setID(const char* id),
+            // checked on every /update request; replaces username/password
+            // so a password changed at runtime applies at once.
+            // Return false to reject (401).
+            setAuthCheck(bool (*check)(AsyncWebServerRequest *request)),
             begin(AsyncWebServer *server, const char* username = "", const char* password = ""),
             loop(),
             restart();
@@ -44,6 +48,8 @@ class AsyncElegantOtaClass{
         String _username = "";
         String _password = "";
         bool _authRequired = false;
+        bool (*_authCheck)(AsyncWebServerRequest *request) = nullptr;
+        bool authorized(AsyncWebServerRequest *request);
 
 };
 
