@@ -25,8 +25,10 @@ typedef enum {
 lv_obj_t * ui_img_main_gif;
 const lv_img_dsc_t * gif_idle[] = {&gif_voron, &gif_standby};
 
-static char string_buffer[8];
+static char string_buffer[16]; // "-32768℃" is 9 bytes with the 3-byte UTF-8 degree sign
 static lv_screen_state_t lv_screen_state = LV_MOONRAKER_STATE_IDLE;
+// print animation sequence (heated -> print -> print_ok -> printed)
+static lv_screen_state_t screen_state = LV_SCREEN_STATE_INIT;
 static lv_obj_t * ui_ScreenIdle = NULL;
 static lv_obj_t * ui_ScreenNow = NULL;
 
@@ -65,6 +67,18 @@ static void lv_goto_idle_screen(void) {
 }
 
 
+// active printer changed: the print-animation sequence belonged to the old
+// printer. Without this, switching away from a printing printer read as
+// "printing went false" and played the print-finished animation.
+void lv_moonraker_screen_reset(void) {
+    screen_state = LV_SCREEN_STATE_INIT;
+}
+
+// no homing/heating/print screen is up (the idle GIF or a user screen is)
+bool lv_moonraker_screen_is_idle(void) {
+    return lv_screen_state == LV_MOONRAKER_STATE_IDLE;
+}
+
 #define TEMPERATURE_ERROR_RANGE 2
 
 bool moonraker_nozzle_is_heating(void) {
@@ -90,7 +104,6 @@ bool moonraker_bed_is_heating(void) {
 // screen change according to moonraker status
 void lv_loop_moonraker_change_screen(void) {
 
-    static lv_screen_state_t screen_state = LV_SCREEN_STATE_INIT;
     // if (moonraker.data.printing) {
     //     if (lv_screen_state == 0) {
     //         lv_goto_busy_screen(ui_ScreenPrinting, LV_MOONRAKER_STATE_PRINTING, NULL);
@@ -256,36 +269,48 @@ void lv_loop_moonraker_change_screen_value(void) {
             lv_label_set_text(ui_label_printing_layer, layer_buffer);
         }
     }
-    // ETA + estimated finish clock time. Prefers the slicer's own estimate
-    // (gcode metadata, fetched once per print in moonraker.cpp) since it
-    // accounts for per-feature speed differences the printer actually sees;
-    // falls back to a progress-based extrapolation (remaining = elapsed *
-    // (100/progress - 1)) for files with no embedded estimate. Needs NTP
-    // (configTime(), wifi_setup.cpp) for the clock part - without a
-    // successful sync this falls back to just the countdown, no "done HH:MM".
-    static uint8_t eta_progress = 255; // out of range: force first update
+    // Time left and finish clock, computed like Mainsail's defaults:
+    //   file     = print_duration / progress - print_duration (file-relative progress)
+    //   filament = print_duration / (filament_used / filament_total) - print_duration
+    //   slicer   = estimated_time - print_duration
+    // Methods giving <= 0 are dropped. "left" = mean(file, filament),
+    // "Done HH:MM" = now + mean(file, filament, slicer). The clock needs NTP
+    // (configTzTime(), wifi_setup.cpp); without a sync only "left" is shown.
+    static float eta_progress = -1;
     static uint32_t eta_duration = 0xFFFFFFFF;
-    if (moonraker.data.printing && (eta_progress != moonraker.data.progress || eta_duration != moonraker.data.print_duration)) {
-        eta_progress = moonraker.data.progress;
+    if (moonraker.data.printing && (eta_progress != moonraker.data.progress_f || eta_duration != moonraker.data.print_duration)) {
+        eta_progress = moonraker.data.progress_f;
         eta_duration = moonraker.data.print_duration;
-        char eta_buffer[20], finish_buffer[16];
-        uint32_t slicer_est = moonraker.data.slicer_estimated_time;
-        bool have_slicer_est = (slicer_est > 0) && (slicer_est > eta_duration);
-        if ((eta_progress == 0 || eta_duration == 0) && !have_slicer_est) {
+        double d = eta_duration;
+        double est_file = (eta_progress > 0) ? d / eta_progress - d : 0;
+        double est_fil = 0;
+        if (moonraker.data.filament_total > 0 && moonraker.data.filament_used > 0)
+            est_fil = d / (moonraker.data.filament_used / moonraker.data.filament_total) - d;
+        double est_slicer = (moonraker.data.slicer_estimated_time > 0) ? (double)moonraker.data.slicer_estimated_time - d : 0;
+
+        double left_sum = 0, eta_sum = 0;
+        int left_n = 0, eta_n = 0;
+        if (d > 0 && est_file > 0) { left_sum += est_file; left_n++; eta_sum += est_file; eta_n++; }
+        if (d > 0 && est_fil > 0) { left_sum += est_fil; left_n++; eta_sum += est_fil; eta_n++; }
+        if (est_slicer > 0) { eta_sum += est_slicer; eta_n++; }
+        // early in a print only the slicer estimate exists; use it for both
+        if (left_n == 0 && est_slicer > 0) { left_sum = est_slicer; left_n = 1; }
+
+        if (left_n == 0) {
             lv_label_set_text(ui_label_printing_eta, "");
             lv_label_set_text(ui_label_printing_finish, "");
         } else {
-            uint32_t remaining_s = have_slicer_est
-                ? (slicer_est - eta_duration)
-                : (uint32_t)((double)eta_duration * (100.0 / eta_progress - 1.0));
+            char eta_buffer[20], finish_buffer[16];
+            uint32_t remaining_s = (uint32_t)(left_sum / left_n);
             uint32_t eta_h = remaining_s / 3600;
             uint32_t eta_m = (remaining_s % 3600) / 60;
             snprintf(eta_buffer, sizeof(eta_buffer), "%luh %02lum left", (unsigned long)eta_h, (unsigned long)eta_m);
             lv_label_set_text(ui_label_printing_eta, eta_buffer);
 
-            struct tm timeinfo;
-            if (getLocalTime(&timeinfo, 0)) { // 0: don't block if NTP never synced
-                time_t finish = mktime(&timeinfo) + remaining_s;
+            time_t now;
+            time(&now);
+            if (eta_n > 0 && now > 1700000000) { // clock set by NTP
+                time_t finish = now + (time_t)(eta_sum / eta_n);
                 struct tm finish_tm;
                 localtime_r(&finish, &finish_tm);
                 snprintf(finish_buffer, sizeof(finish_buffer), "Done %02d:%02d", finish_tm.tm_hour, finish_tm.tm_min);
@@ -297,7 +322,7 @@ void lv_loop_moonraker_change_screen_value(void) {
     } else if (!moonraker.data.printing) {
         lv_label_set_text(ui_label_printing_eta, "");
         lv_label_set_text(ui_label_printing_finish, "");
-        eta_progress = 255;
+        eta_progress = -1;
         eta_duration = 0xFFFFFFFF;
     }
 

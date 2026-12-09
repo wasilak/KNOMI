@@ -73,14 +73,9 @@ static void printer_btn_event_cb(lv_event_t * e) {
     if (idx != knomi_config.active_printer) {
         knomi_config.active_printer = idx;
         knomi_config_require_change(WEB_POST_MOONRAKER);
-        // Only clear the stale temps/progress - NOT unconnected/unready.
-        // Those also drive lv_loop_popup_screen()'s full-screen "Printer is
-        // Unoperational" error, so forcing them true turned an ordinary
-        // printer switch into a scary false alarm for the ~1-2s until the
-        // next poll lands. http_get_loop() already targets the new active
-        // printer on the next cycle regardless (send_request() reads it
-        // fresh every call) - nothing here needs to force that.
-        memset(&moonraker.data, 0, sizeof(moonraker.data));
+        // clears the published data now; moonraker_task drops anything it
+        // was still fetching from the old printer
+        moonraker.request_reset();
 
         switching_label_create_once();
         printer_profile_t * p = &knomi_config.printers[idx];
@@ -106,6 +101,14 @@ static void printer_btn_event_cb(lv_event_t * e) {
 // whatever moonraker.data looks like by then (freshly polled, if the HTTP
 // round trip finished in time)
 void lv_loop_printer_select(void) {
+    // the active printer can change here or from the web UI; either way the
+    // print-animation state belonged to the old printer
+    static uint8_t seen_printer = 0xFF;
+    if (knomi_config.active_printer != seen_printer) {
+        if (seen_printer != 0xFF) lv_moonraker_screen_reset();
+        seen_printer = knomi_config.active_printer;
+    }
+
     if (switching_until_ms == 0 || millis() < switching_until_ms) return;
     switching_until_ms = 0;
     if (ui_label_switching_name) lv_label_set_text(ui_label_switching_name, "");
@@ -180,9 +183,17 @@ static void printer_select_screen_create_once(void) {
     lv_obj_set_align(back_label, LV_ALIGN_CENTER);
 }
 
+bool lv_printer_select_is_switching(void) {
+    return switching_until_ms != 0;
+}
+
 void lv_printer_select_goto_screen(lv_event_t * e) {
     printer_select_screen_create_once();
     printer_btn_refresh();
-    printer_select_return_screen = lv_scr_act();
+    // transient screens are no place to return to: the popup that led here
+    // is gone once its cause clears, and Back would land on a dead popup
+    lv_obj_t * from = lv_scr_act();
+    printer_select_return_screen = (from == ui_ScreenPopup || from == ui_ScreenDialog || from == ui_ScreenMainGif)
+        ? ui_ScreenTemp : from;
     _ui_screen_change(&ui_ScreenPrinters, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, NULL);
 }

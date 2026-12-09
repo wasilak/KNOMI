@@ -3,6 +3,7 @@
 #include "pinout.h"
 
 #include "ui/ui.h"
+#include "moonraker.h"
 
 
 // Hardware init
@@ -39,8 +40,10 @@ void setup() {
     // i2c1.begin(I2C1_SDA_PIN, I2C1_SCL_PIN, I2C1_SPEED);
 #endif
 
+    moonraker.begin(); // mutexes must exist before the tasks use them
+
     xTaskCreate(lvgl_ui_task, "lvgl ui",
-        4096,  // Stack size (bytes)
+        8192,  // Stack size (bytes); 4096 left no headroom for HTTP/JSON/printf/GIF decode
         NULL,  // Parameter to pass
         10,     // Task priority
         NULL   // Task handle
@@ -56,14 +59,14 @@ void setup() {
 #endif
 
     xTaskCreate(wifi_task, "wifi",
-        4096,  // Stack size (bytes)
+        8192,  // Stack size (bytes); 4096 left no headroom for HTTP/JSON/printf/GIF decode
         NULL,  // Parameter to pass
         8,     // Task priority
         NULL   // Task handle
         );
 
     xTaskCreate(moonraker_task, "moonraker",
-        4096,  // Stack size (bytes)
+        8192,  // Stack size (bytes); 4096 left no headroom for HTTP/JSON/printf/GIF decode
         NULL,  // Parameter to pass
         7,     // Task priority
         NULL   // Task handle
@@ -71,4 +74,6 @@ void setup() {
 }
 
 void loop() {
+    // everything runs in the tasks above; an empty loop() would just spin
+    vTaskDelete(NULL);
 }

@@ -102,7 +102,7 @@ void lv_dialog_btn_ok(lv_event_t * e) {
                 char gcode[1024];
                 lv_roller_get_selected_str(ui_roller, gcode, sizeof(gcode));
                 String path = gcode;
-                moonraker.post_to_queue("/printer/print/start?filename=" + path);
+                moonraker.post_to_queue("/printer/print/start?filename=" + url_encode_path(path));
             }
             break;
         case UI_DIALOG_CANCEL_PRINT:

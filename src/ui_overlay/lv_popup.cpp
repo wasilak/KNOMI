@@ -49,7 +49,6 @@ void ui_event_popup_ok(lv_event_t * e)
     if(event_code == LV_EVENT_CLICKED) {
         if (popup_route_to_printer_select) {
             popup_route_to_printer_select = false;
-            lv_popup_status = LV_POPUP_NULL;
             previous_menu = NULL;
             lv_printer_select_goto_screen(e);
         } else {
@@ -58,15 +57,19 @@ void ui_event_popup_ok(lv_event_t * e)
     }
 }
 
-static void lv_goto_popup_screen(lv_popup_status_t state, const char * warning, bool clickable) {
+// route_to_printer_select is applied only when this popup is actually shown,
+// so it can't overwrite the routing of an HTTP error popup that is up
+static void lv_goto_popup_screen(lv_popup_status_t state, const char * warning, bool clickable, bool route_to_printer_select) {
     if (lv_popup_status == state) return;
     lv_popup_status = state;
+    popup_route_to_printer_select = route_to_printer_select;
     lv_popup_warning(warning, clickable);
 }
 
 static void lv_remove_popup_screen(void) {
     if (lv_popup_status == LV_POPUP_NULL) return;
     lv_popup_status = LV_POPUP_NULL;
+    popup_route_to_printer_select = false;
     lv_popup_remove(NULL);
 }
 
@@ -86,15 +89,12 @@ void lv_loop_popup_screen(void) {
         // was previously clickable=false with no way off this screen at
         // all for a printer that's legitimately offline (sleeping, powered
         // down) - only escape used to be the physical BOOT button
-        popup_route_to_printer_select = true;
-        lv_goto_popup_screen(LV_POPUP_UNCONNECT, "Moonraker Connect failed\nTap to pick a different printer", true);
+        lv_goto_popup_screen(LV_POPUP_UNCONNECT, "Moonraker Connect failed\nTap to pick a different printer", true, true);
         return;
     }
     if (moonraker.unready) {
-        popup_route_to_printer_select = true;
-        lv_goto_popup_screen(LV_POPUP_PRINTER_ERR, "Printer is Unoperational\nTap to pick a different printer", true);
+        lv_goto_popup_screen(LV_POPUP_PRINTER_ERR, "Printer is Unoperational\nTap to pick a different printer", true, true);
         return;
     }
-    popup_route_to_printer_select = false;
     lv_remove_popup_screen();
 }

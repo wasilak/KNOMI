@@ -25,6 +25,7 @@ void lv_btn_set_style(lv_obj_t * const obj, lv_coord_t radius, lv_color_t outlin
 // (needs the extern "C" linkage that header already provides, since ui.c -
 // a plain C file - calls it directly from a gesture handler)
 void lv_loop_printer_select(void);
+bool lv_printer_select_is_switching(void);
 // lv_theme_color.cpp
 lv_color_t lv_theme_color(void);
 void lv_theme_update_color(lv_color_t c);
@@ -34,6 +35,8 @@ void lv_loop_theme_color_sync(void);
 void lv_loop_wifi_change_screen(wifi_status_t status);
 // lv_moonraker_change_screen.cpp
 void lv_loop_moonraker_change_screen(void);
+void lv_moonraker_screen_reset(void);
+bool lv_moonraker_screen_is_idle(void);
 void lv_loop_moonraker_change_screen_value(void);
 // lv_set_temp.cpp
 void lv_loop_set_temp_screen(void);

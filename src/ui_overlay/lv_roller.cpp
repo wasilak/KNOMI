@@ -114,6 +114,14 @@ void lv_roller_set_type_settings(lv_event_t * e) {
 }
 
 
+// copy a "\n"-joined option list into a roller buffer without the trailing
+// "\n" (an empty list used to write one byte before the buffer)
+static void roller_options_copy(char * dst, size_t dst_size, const String & src) {
+    size_t used = strlcpy(dst, src.c_str(), dst_size);
+    if (used > dst_size - 1) used = dst_size - 1;
+    if (used > 0 && dst[used - 1] == '\n') dst[used - 1] = 0;
+}
+
 void lv_roller_set_type_print(lv_event_t * e) {
     String list = moonraker.send_request("GET", "/server/files/list?");
     if (!list.isEmpty()) {
@@ -124,8 +132,7 @@ void lv_roller_set_type_print(lv_event_t * e) {
         for (JsonObject file : files) {
             gcodes += file["path"].as<String>() + "\n";
         }
-        strlcpy(gcode_options, gcodes.c_str(), sizeof(gcode_options));
-        gcode_options[min(sizeof(gcode_options), gcodes.length()) - 1] = 0;
+        roller_options_copy(gcode_options, sizeof(gcode_options), gcodes);
     }
 
     lv_roller_set_type(UI_ROLLER_PRINT);
@@ -215,15 +222,16 @@ void lv_roller_set_service(void) {
         JsonArray files = json_parse["result"]["system_info"]["available_services"].as<JsonArray>();
         String services;
         uint8_t i = 0;
-        for (JsonObject file : files) {
-            String option = files[i].as<String>();
+        for (JsonVariant file : files) {
+            if (i >= ACOUNT(service_name_id)) break;
+            String option = file.as<String>();
+            if (option.isEmpty()) continue;
             service_name_id[i] = option;
             option[0] = toupper(option[0]);
             services += option + "\n";
             i++;
         }
-        strlcpy(service_options, services.c_str(), sizeof(service_options));
-        service_options[min(sizeof(service_options), services.length()) - 1] = 0;
+        roller_options_copy(service_options, sizeof(service_options), services);
     }
 
     lv_roller_set_type(UI_ROLLER_SERVICE);

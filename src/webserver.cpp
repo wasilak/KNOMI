@@ -340,15 +340,7 @@ void webserver_setup(void) {
             if (new_active < MAX_PRINTERS && new_active != knomi_config.active_printer) {
                 knomi_config.active_printer = new_active;
                 post_require |= WEB_POST_MOONRAKER;
-                // Only clear the stale temps/progress here - NOT unconnected/
-                // unready. Those two also drive lv_loop_popup_screen()'s
-                // full-screen "Printer is Unoperational" error, so forcing
-                // them true turned an ordinary printer switch into a scary
-                // false alarm for the ~1-2s until the next poll lands. The
-                // next http_get_loop() cycle already targets the new active
-                // printer on its own (send_request() reads it fresh every
-                // call) - nothing here needs to force that.
-                memset(&moonraker.data, 0, sizeof(moonraker.data));
+                moonraker.request_reset();
             }
         }
 

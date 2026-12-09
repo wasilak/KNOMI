@@ -113,12 +113,12 @@ void lvgl_ui_task(void * parameter) {
             lv_loop_set_temp_screen();
 
             if (!moonraker.unconnected && !moonraker.unready) {
-                if (moonraker.data_unlock) {
-                    // also gates _value(): it reads the same moonraker.data fields
-                    // written by moonraker_task, so it needs the same guard against
-                    // reading mid-update as the screen-switch logic above.
+                // moonraker_task publishes a full snapshot under data_lock;
+                // if it is copying right now, skip this tick
+                if (xSemaphoreTake(moonraker.data_lock, 0) == pdTRUE) {
                     lv_loop_moonraker_change_screen();
                     lv_loop_moonraker_change_screen_value();
+                    xSemaphoreGive(moonraker.data_lock);
                 }
             }
         }

@@ -2,28 +2,23 @@
 #define MOONRAKER_H
 
 #include <WString.h>
-
-// typedef enum {
-//     MOONRAKER_STATE_HOMING = 0,
-//     MOONRAKER_STATE_PROBING,
-//     MOONRAKER_STATE_QGLING,
-//     MOONRAKER_STATE_NOZZLE_HEATING,
-//     MOONRAKER_STATE_BED_HEATING,
-//     MOONRAKER_STATE_PRINTING,
-//     MOONRAKER_STATE_IDLE,
-// } moonraker_status_t;
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 typedef struct {
     int16_t bed_actual;
     int16_t bed_target;
     int16_t nozzle_actual;
     int16_t nozzle_target;
-    uint8_t progress;
+    uint8_t progress;  // 0-100, file-relative like Mainsail's default
+    float progress_f;  // 0.0-1.0, same value unrounded (ETA math needs it)
     char file_path[32];
     int16_t current_layer; // -1 when the slicer/macro never reported layer info for this print
     int16_t total_layer;
-    uint32_t print_duration; // seconds elapsed
+    uint32_t print_duration; // seconds elapsed (Klipper: excludes pre-extrusion time and pauses)
     uint32_t slicer_estimated_time; // seconds, from gcode metadata; 0 = not available for this file
+    float filament_used;  // mm, print_stats
+    float filament_total; // mm, gcode metadata; 0 = unknown
     float layer_height; // from gcode metadata; 0 = unknown -> can't derive current_layer from Z
     float first_layer_height;
 
@@ -44,36 +39,60 @@ typedef struct {
     uint8_t count;    // Count of commands in the queue
 } post_queue_t;
 
+// consecutive failed status polls before the "Moonraker Connect failed"
+// popup shows; a single dropped request mid-print is not a lost printer
+#define MOONRAKER_FAIL_THRESHOLD 3
+#define MOONRAKER_GET_TIMEOUT_MS 5000
+// some gcode (G28, QGL) only answers when it has finished
+#define MOONRAKER_POST_TIMEOUT_MS 60000
+
 class MOONRAKER {
     public:
-        bool unconnected;   // is KNOMI connected to moonraker
-        bool unready; // is moonraker connected to klipper
-        bool data_unlock; //
+        volatile bool unconnected;   // is KNOMI connected to moonraker
+        volatile bool unready; // is moonraker connected to klipper
+        // published snapshot for the LVGL task; read it only while holding
+        // data_lock (moonraker_task fills `work` and copies it in one go)
         moonraker_data_t data;
-        // set by send_request() (runs on moonraker_task) when a request 400s;
-        // picked up and shown by lv_loop_http_error_popup() on the LVGL task -
-        // calling lv_popup_warning() directly from here used to call LVGL
-        // functions off the LVGL task, which could wedge both tasks against
-        // each other (seen 2026-10-08: moonraker_task stuck mid-print, TCP
-        // socket to Moonraker left with unread data queued, while the
-        // webserver - a separate, unaffected task - stayed fully responsive)
+        SemaphoreHandle_t data_lock;
+        // set by send_request() when a request 400s; picked up and shown by
+        // lv_loop_http_error_popup() on the LVGL task (LVGL must not be
+        // called from moonraker_task)
         char http_error_msg[160];
-        bool http_error_pending;
+        volatile bool http_error_pending;
+        void begin(void);
         void http_get_loop(void);
         void http_post_loop(void);
         bool post_to_queue(String path);
         bool post_gcode_to_queue(String gcode);
         String send_request(const char * type, String path, bool show_errors = true);
+        // active printer changed: clears the published data now and makes
+        // moonraker_task drop whatever it was fetching from the old printer
+        void request_reset(void);
 
     private:
         post_queue_t post_queue;
+        SemaphoreHandle_t queue_lock;
+        moonraker_data_t work;  // only touched by moonraker_task
+        String metadata_file;   // file whose metadata is in `work`; set only after a successful fetch
+        String print_filename;  // print_stats.filename of the current print
+        uint32_t gcode_start_byte, gcode_end_byte;
+        int16_t z_layer_candidate;
+        uint32_t last_metadata_try_ms;
+        int last_code;          // HTTP code of the last status-poll request (<= 0: transport error)
+        uint8_t fail_count;
+        volatile bool reset_requested;
+        String request(const char * type, String path, bool show_errors, bool track_connection);
+        void clear_work(void);
         void get_printer_ready(void);
         void get_printer_info(void);
         void get_progress(void);
         void get_knomi_status(void);
-        void get_file_metadata(String filename);
+        bool get_file_metadata(const String & filename);
 };
 
 extern MOONRAKER moonraker;
+
+// percent-encode a file path for a Moonraker query string (keeps '/')
+String url_encode_path(const String & s);
 
 #endif
