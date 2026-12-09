@@ -42,6 +42,7 @@ void lv_loop_moonraker_change_screen_value(void);
 void lv_loop_set_temp_screen(void);
 // lv_popup.cpp
 void lv_loop_popup_screen(void);
+void lv_popup_rearm(void);
 void lv_popup_warning(const char * warning, bool clickable);
 void lv_loop_http_error_popup(void);
 // lv_dialog.cpp

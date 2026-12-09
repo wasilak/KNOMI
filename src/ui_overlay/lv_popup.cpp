@@ -59,6 +59,13 @@ void ui_event_popup_ok(lv_event_t * e)
 
 // route_to_printer_select is applied only when this popup is actually shown,
 // so it can't overwrite the routing of an HTTP error popup that is up
+// the picker was left without switching: if the printer is still down, the
+// connection popup should come back instead of stale data without warning
+void lv_popup_rearm(void) {
+    if (lv_popup_status == LV_POPUP_UNCONNECT || lv_popup_status == LV_POPUP_PRINTER_ERR)
+        lv_popup_status = LV_POPUP_NULL;
+}
+
 static void lv_goto_popup_screen(lv_popup_status_t state, const char * warning, bool clickable, bool route_to_printer_select) {
     if (lv_popup_status == state) return;
     lv_popup_status = state;
@@ -80,7 +87,8 @@ static void lv_remove_popup_screen(void) {
 void lv_loop_http_error_popup(void) {
     if (!moonraker.http_error_pending) return;
     moonraker.http_error_pending = false;
-    popup_route_to_printer_select = false; // plain dismiss, not a printer-switch prompt
+    // plain dismiss, unless the connection popup is what is showing
+    if (lv_popup_status == LV_POPUP_NULL) popup_route_to_printer_select = false;
     lv_popup_warning(moonraker.http_error_msg, true);
 }
 

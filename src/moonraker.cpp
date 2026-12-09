@@ -358,7 +358,9 @@ void MOONRAKER::http_get_loop(void) {
     }
 
     get_printer_ready();
-    if (!unready && !unconnected) {
+    // printer unreachable: the other requests would only add timeouts and
+    // count the same outage several times
+    if (last_code > 0 && !unready && !unconnected) {
         // get_knomi_status() must before get_printer_info()
         // avoid homing, qgling, etc action flag = 1
         // but printing flag has not refresh

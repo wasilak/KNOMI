@@ -125,6 +125,7 @@ void lv_loop_printer_select(void) {
 
 static void printers_back_event_cb(lv_event_t * e) {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    lv_popup_rearm();
     if (printer_select_return_screen == ui_ScreenRoller) {
         // the roller shows whatever cur_menu was last set to (untouched by
         // this screen), so this still lands back on the Settings list

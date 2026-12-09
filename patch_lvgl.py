@@ -20,7 +20,9 @@ def replace_once(src, old, new):
     return src.replace(old, new)
 
 
-if os.path.isfile(path):
+if not os.path.isfile(path):
+    print("patch_lvgl.py: WARNING: %s not found yet, LVGL screen-load fix NOT applied" % path)
+else:
     src = open(path, encoding="utf-8").read()
     if "KNOMI_PATCHED" not in src:
         if "if(act_scr == new_scr || d->scr_to_load == new_scr)" not in src:

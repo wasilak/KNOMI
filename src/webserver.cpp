@@ -75,7 +75,7 @@ static bool web_auth_ok(AsyncWebServerRequest *request) {
 // (or at least Referer) on cross-site POSTs. Tools like curl send neither.
 static bool same_origin(AsyncWebServerRequest *request) {
     String self = "http://" + request->host();
-    if (request->hasHeader("Origin")) {
+    if (request->hasHeader("Origin") && request->header("Origin") != "null") {
         return request->header("Origin") == self;
     }
     if (request->hasHeader("Referer")) {
@@ -548,7 +548,10 @@ void webserver_setup(void) {
 
             request->send(200, "text/html",
                     "Config restored. KNOMI is restarting. <br><a href=\"/\">Return to Home Page</a>");
-            knomi_config_require_change(EEPROM_PARA_CHANGED | WEB_POST_RESTART);
+            // SCREENSAVER: any EEPROM bit whose handler only saves - the Wi-Fi
+            // bits would reconfigure the radio (and drop this response)
+            // before the restart
+            knomi_config_require_change(WEB_POST_SCREENSAVER | WEB_POST_RESTART);
         },
         NULL,
         [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {

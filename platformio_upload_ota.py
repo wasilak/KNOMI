@@ -46,7 +46,11 @@ def on_upload(source, target, env):
 
         monitor = MultipartEncoderMonitor(encoder, lambda monitor: bar.update(monitor.bytes_read - bar.n))
 
-        response = requests.post(upload_url, data=monitor, headers={'Content-Type': monitor.content_type})
+        # web UI password (user "admin"), only needed once one is set on the device
+        import os
+        password = os.environ.get('KNOMI_WEB_PASSWORD')
+        auth = ('admin', password) if password else None
+        response = requests.post(upload_url, data=monitor, auth=auth, headers={'Content-Type': monitor.content_type})
         bar.close()
         print(response,response.text)
             

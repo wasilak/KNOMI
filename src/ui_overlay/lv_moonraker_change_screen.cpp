@@ -278,7 +278,11 @@ void lv_loop_moonraker_change_screen_value(void) {
     // (configTzTime(), wifi_setup.cpp); without a sync only "left" is shown.
     static float eta_progress = -1;
     static uint32_t eta_duration = 0xFFFFFFFF;
-    if (moonraker.data.printing && (eta_progress != moonraker.data.progress_f || eta_duration != moonraker.data.print_duration)) {
+    static uint32_t eta_refresh_ms = 0;
+    // print_duration stops during a pause; refresh anyway so "Done" moves
+    if (moonraker.data.printing && (eta_progress != moonraker.data.progress_f || eta_duration != moonraker.data.print_duration
+                                    || millis() - eta_refresh_ms > 30000)) {
+        eta_refresh_ms = millis();
         eta_progress = moonraker.data.progress_f;
         eta_duration = moonraker.data.print_duration;
         double d = eta_duration;
@@ -301,7 +305,10 @@ void lv_loop_moonraker_change_screen_value(void) {
             lv_label_set_text(ui_label_printing_finish, "");
         } else {
             char eta_buffer[20], finish_buffer[16];
-            uint32_t remaining_s = (uint32_t)(left_sum / left_n);
+            // tiny early progress gives huge extrapolations; cap at 99 h
+            const double cap_s = 99.0 * 3600;
+            double left_s = left_sum / left_n;
+            uint32_t remaining_s = (uint32_t)(left_s > cap_s ? cap_s : left_s);
             uint32_t eta_h = remaining_s / 3600;
             uint32_t eta_m = (remaining_s % 3600) / 60;
             snprintf(eta_buffer, sizeof(eta_buffer), "%luh %02lum left", (unsigned long)eta_h, (unsigned long)eta_m);
@@ -310,7 +317,8 @@ void lv_loop_moonraker_change_screen_value(void) {
             time_t now;
             time(&now);
             if (eta_n > 0 && now > 1700000000) { // clock set by NTP
-                time_t finish = now + (time_t)(eta_sum / eta_n);
+                double eta_s = eta_sum / eta_n;
+                time_t finish = now + (time_t)(eta_s > cap_s ? cap_s : eta_s);
                 struct tm finish_tm;
                 localtime_r(&finish, &finish_tm);
                 snprintf(finish_buffer, sizeof(finish_buffer), "Done %02d:%02d", finish_tm.tm_hour, finish_tm.tm_min);

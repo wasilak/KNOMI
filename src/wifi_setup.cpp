@@ -328,6 +328,7 @@ void wifi_config_loop(bool first_setup) {
             Serial.print("sta pwd: ");
             Serial.println(pwd_mask(knomi_config.sta_pwd));
             WiFi.setMinSecurity(knomi_config.sta_auth);
+            WiFi.setAutoReconnect(true);
             WiFi.begin(knomi_config.sta_ssid, knomi_config.sta_pwd);  /*Connecting to Defined Access point*/
             wifi_status = WIFI_STATUS_CONNECTING;
             uint32_t start = millis();
@@ -346,6 +347,11 @@ void wifi_config_loop(bool first_setup) {
                 wifi_status = WIFI_STATUS_ERROR;
                 sta_fallback = true;
                 sta_retry_ms = millis();
+                // the driver would otherwise rescan nonstop (auto-reconnect
+                // on NO_AP_FOUND etc.) and drop phones on the setup AP;
+                // wifi_sta_fallback_loop() retries every STA_RETRY_MS instead
+                WiFi.setAutoReconnect(false);
+                WiFi.disconnect();
                 WiFi.mode(WIFI_MODE_APSTA);
                 wifi_start_ap();
             } else {
@@ -396,6 +402,7 @@ static void wifi_sta_fallback_loop(void) {
         Serial.println(WiFi.localIP());
         sta_fallback = false;
         wifi_status = WIFI_STATUS_CONNECTED;
+        WiFi.setAutoReconnect(true);
         if (wifi_get_mode_from_string(knomi_config.mode) == WIFI_MODE_STA) {
             dnsServer.stop();
             WiFi.softAPdisconnect(true); // back to plain STA
