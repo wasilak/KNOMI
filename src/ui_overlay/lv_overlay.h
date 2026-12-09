@@ -19,10 +19,17 @@ LV_IMG_DECLARE(gif_printed);
 
 // lv_button_style.cpp
 void lv_btn_add_style(void);
+void lv_btn_set_style(lv_obj_t * const obj, lv_coord_t radius, lv_color_t outline_color);
+// lv_printer_select.cpp
+// lv_printer_select_goto_screen() is declared in ui/ui_events.h instead
+// (needs the extern "C" linkage that header already provides, since ui.c -
+// a plain C file - calls it directly from a gesture handler)
+void lv_loop_printer_select(void);
 // lv_theme_color.cpp
 lv_color_t lv_theme_color(void);
 void lv_theme_update_color(lv_color_t c);
 void lv_theme_color_style(void);
+void lv_loop_theme_color_sync(void);
 //lv_wifi_change_screen.cpp
 void lv_loop_wifi_change_screen(wifi_status_t status);
 // lv_moonraker_change_screen.cpp
@@ -33,6 +40,7 @@ void lv_loop_set_temp_screen(void);
 // lv_popup.cpp
 void lv_loop_popup_screen(void);
 void lv_popup_warning(const char * warning, bool clickable);
+void lv_loop_http_error_popup(void);
 // lv_dialog.cpp
 void lv_dialog_goto_print(void);
 void lv_dialog_goto_reset_wifi(void);

@@ -1,3 +1,5 @@
+#include <Arduino.h>
+#include <time.h>
 #include "ui/ui.h"
 #include "knomi.h"
 #include "moonraker.h"
@@ -240,12 +242,64 @@ void lv_loop_moonraker_change_screen_value(void) {
         snprintf(string_buffer, sizeof(string_buffer), "%d%%", progress);
         lv_label_set_text(ui_label_printing_progress, string_buffer);
     }
-#ifdef LIS2DW_SUPPORT
-    // accelerometer
-    lv_slider_set_value(ui_slider_printing_acc_x, abs(lis2dw12_acc[0]) / 10, LV_ANIM_ON);
-    lv_slider_set_value(ui_slider_printing_acc_y, abs(lis2dw12_acc[1]) / 10, LV_ANIM_ON);
-    lv_slider_set_value(ui_slider_printing_acc_z, abs(lis2dw12_acc[2] + 980) / 10, LV_ANIM_ON); // +980 for counteract the value of gravitational acceleration
-#endif
+    // layer
+    static int16_t current_layer = -2, total_layer = -2; // -2: force first update
+    if (current_layer != moonraker.data.current_layer || total_layer != moonraker.data.total_layer) {
+        current_layer = moonraker.data.current_layer;
+        total_layer = moonraker.data.total_layer;
+        if (current_layer < 0 || total_layer < 0) {
+            lv_label_set_text(ui_label_printing_layer, ""); // not reported (yet) for this print
+        } else {
+            char layer_buffer[24]; // "Layer 9999/9999 (100%)" + margin, string_buffer[8] is too small here
+            uint8_t layer_pct = (total_layer > 0) ? (uint8_t)(current_layer * 100 / total_layer) : 0;
+            snprintf(layer_buffer, sizeof(layer_buffer), "Layer %d/%d (%d%%)", current_layer, total_layer, layer_pct);
+            lv_label_set_text(ui_label_printing_layer, layer_buffer);
+        }
+    }
+    // ETA + estimated finish clock time. Prefers the slicer's own estimate
+    // (gcode metadata, fetched once per print in moonraker.cpp) since it
+    // accounts for per-feature speed differences the printer actually sees;
+    // falls back to a progress-based extrapolation (remaining = elapsed *
+    // (100/progress - 1)) for files with no embedded estimate. Needs NTP
+    // (configTime(), wifi_setup.cpp) for the clock part - without a
+    // successful sync this falls back to just the countdown, no "done HH:MM".
+    static uint8_t eta_progress = 255; // out of range: force first update
+    static uint32_t eta_duration = 0xFFFFFFFF;
+    if (moonraker.data.printing && (eta_progress != moonraker.data.progress || eta_duration != moonraker.data.print_duration)) {
+        eta_progress = moonraker.data.progress;
+        eta_duration = moonraker.data.print_duration;
+        char eta_buffer[20], finish_buffer[16];
+        uint32_t slicer_est = moonraker.data.slicer_estimated_time;
+        bool have_slicer_est = (slicer_est > 0) && (slicer_est > eta_duration);
+        if ((eta_progress == 0 || eta_duration == 0) && !have_slicer_est) {
+            lv_label_set_text(ui_label_printing_eta, "");
+            lv_label_set_text(ui_label_printing_finish, "");
+        } else {
+            uint32_t remaining_s = have_slicer_est
+                ? (slicer_est - eta_duration)
+                : (uint32_t)((double)eta_duration * (100.0 / eta_progress - 1.0));
+            uint32_t eta_h = remaining_s / 3600;
+            uint32_t eta_m = (remaining_s % 3600) / 60;
+            snprintf(eta_buffer, sizeof(eta_buffer), "%luh %02lum left", (unsigned long)eta_h, (unsigned long)eta_m);
+            lv_label_set_text(ui_label_printing_eta, eta_buffer);
+
+            struct tm timeinfo;
+            if (getLocalTime(&timeinfo, 0)) { // 0: don't block if NTP never synced
+                time_t finish = mktime(&timeinfo) + remaining_s;
+                struct tm finish_tm;
+                localtime_r(&finish, &finish_tm);
+                snprintf(finish_buffer, sizeof(finish_buffer), "Done %02d:%02d", finish_tm.tm_hour, finish_tm.tm_min);
+                lv_label_set_text(ui_label_printing_finish, finish_buffer);
+            } else {
+                lv_label_set_text(ui_label_printing_finish, ""); // no NTP sync yet
+            }
+        }
+    } else if (!moonraker.data.printing) {
+        lv_label_set_text(ui_label_printing_eta, "");
+        lv_label_set_text(ui_label_printing_finish, "");
+        eta_progress = 255;
+        eta_duration = 0xFFFFFFFF;
+    }
 
     if ((moonraker.data.nozzle_target != 0) && (lv_scr_act() == ui_ScreenHeatingNozzle)) {
         lv_slider_set_value(ui_slider_heating_nozzle, moonraker.data.nozzle_actual * 100 / moonraker.data.nozzle_target, LV_ANIM_ON);

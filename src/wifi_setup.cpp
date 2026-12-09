@@ -2,7 +2,7 @@
 #include "DNSServer.h"
 #include "knomi.h"
 
-#define DEFAULT_KLIPPER_PORT "80"
+#define DEFAULT_KLIPPER_PORT "7125" // Moonraker's default port, not 80 (that's Mainsail/Fluidd's web UI)
 #define DEFAULT_KLIPPER_TOOL "tool0"
 
 #define DNS_PORT 53
@@ -23,6 +23,12 @@ static uint16_t knomi_config_require = WEB_POST_NULL;
 // ap info + sta info + wifi mode + wifi mode
 void knomi_config_require_change(uint16_t require) {
     knomi_config_require |= require;
+}
+
+// Never print WiFi credentials to Serial - only whether they're set, to avoid
+// leaking the home network password to anyone with USB/serial access.
+static const char * pwd_mask(const char * pwd) {
+    return (pwd && pwd[0]) ? "****" : "(empty)";
 }
 
 wifi_mode_t wifi_get_mode_from_string(String mode) {
@@ -55,7 +61,17 @@ wifi_auth_mode_t wifi_get_ahth_mode_from_scanned_list(void) {
 
 #include <EEPROM.h>
 
-#define EEPROM_SIGN 0x20231212
+// Bump this whenever knomi_config_t's layout changes (fields added/resized/
+// reordered). EEPROM.get<knomi_config_t>() blindly copies sizeof(T) raw bytes
+// regardless of what was actually written there before - if the struct grew
+// (e.g. web_password added) and the sign stayed the same, the new trailing
+// field(s) would read whatever stale/unwritten bytes happen to sit in that
+// EEPROM region, not a guaranteed-empty string. For web_password specifically
+// that could make the device boot with what looks like a "password set" to
+// garbage data, locking the owner out of their own already-configured unit.
+// Bumping the sign forces a clean default-reinit on the first boot after an
+// upgrade instead (known one-time cost: WiFi/Klipper settings need re-entry).
+#define EEPROM_SIGN 0x20261009
 #define EEPROM_SIGN_SIZE 4
 // Init the EEPROM and restore all NV vars.
 void eeprom_init(void) {
@@ -72,23 +88,27 @@ void eeprom_init(void) {
         Serial.print("sta_ssid: ");
         Serial.println(knomi_config.sta_ssid);
         Serial.print("sta_pwd: ");
-        Serial.println(knomi_config.sta_pwd);
+        Serial.println(pwd_mask(knomi_config.sta_pwd));
         Serial.print("sta_auth: ");
         Serial.println(knomi_config.sta_auth);
         Serial.print("ap_ssid: ");
         Serial.println(knomi_config.ap_ssid);
         Serial.print("ap_pwd: ");
-        Serial.println(knomi_config.ap_pwd);
+        Serial.println(pwd_mask(knomi_config.ap_pwd));
         Serial.print("hostname: ");
         Serial.println(knomi_config.hostname);
-        Serial.print("moonraker_ip: ");
-        Serial.println(knomi_config.moonraker_ip);
-        Serial.print("moonraker_port: ");
-        Serial.println(knomi_config.moonraker_port);
-        Serial.print("moonraker_tool: ");
-        Serial.println(knomi_config.moonraker_tool);
+        for (uint8_t i = 0; i < MAX_PRINTERS; i++) {
+            Serial.printf("printer[%d]: name=%s ip=%s port=%s tool=%s\r\n", i,
+                knomi_config.printers[i].name, knomi_config.printers[i].ip,
+                knomi_config.printers[i].port, knomi_config.printers[i].tool);
+        }
+        Serial.print("active_printer: ");
+        Serial.println(knomi_config.active_printer);
         Serial.print("mode: ");
         Serial.println(knomi_config.mode);
+        Serial.print("web_password: "); Serial.println(pwd_mask(knomi_config.web_password));
+        Serial.print("screensaver_enabled: ");
+        Serial.println(knomi_config.screensaver_enabled);
     } else {
         // init struct
         knomi_config.sta_ssid[0] = 0,
@@ -97,11 +117,18 @@ void eeprom_init(void) {
         strlcpy(knomi_config.ap_ssid, AP_SSID, sizeof(knomi_config.ap_ssid));
         strlcpy(knomi_config.ap_pwd, AP_PWD, sizeof(knomi_config.ap_pwd));
         strlcpy(knomi_config.hostname, HOSTNAME, sizeof(knomi_config.hostname));
-        strlcpy(knomi_config.moonraker_ip, "", sizeof(knomi_config.moonraker_ip));
-        strlcpy(knomi_config.moonraker_port, DEFAULT_KLIPPER_PORT, sizeof(knomi_config.moonraker_port));
-        strlcpy(knomi_config.moonraker_tool, DEFAULT_KLIPPER_TOOL, sizeof(knomi_config.moonraker_tool));
+        for (uint8_t i = 0; i < MAX_PRINTERS; i++) {
+            knomi_config.printers[i].name[0] = 0;
+            knomi_config.printers[i].ip[0] = 0;
+            strlcpy(knomi_config.printers[i].port, DEFAULT_KLIPPER_PORT, sizeof(knomi_config.printers[i].port));
+            strlcpy(knomi_config.printers[i].tool, DEFAULT_KLIPPER_TOOL, sizeof(knomi_config.printers[i].tool));
+        }
+        knomi_config.active_printer = 0;
         strlcpy(knomi_config.mode, "ap", sizeof(knomi_config.mode));
         knomi_config.theme_color = lv_color_hex(LV_DEFAULT_COLOR);
+        knomi_config.web_password[0] = 0; // no web UI password until the user sets one
+        knomi_config.screensaver_enabled = true; // keep today's behaviour unless the user opts out
+        knomi_config.tz_offset_minutes = 0; // UTC until the user sets their own
 
         EEPROM.put<uint32_t>(0x00, EEPROM_SIGN);
         EEPROM.put<knomi_config_t>(0x00 + EEPROM_SIGN_SIZE, knomi_config);
@@ -164,24 +191,28 @@ void eeprom_write_knomi_config(void) {
     Serial.print("sta_ssid: ");
     Serial.println(knomi_config.sta_ssid);
     Serial.print("sta_pwd: ");
-    Serial.println(knomi_config.sta_pwd);
+    Serial.println(pwd_mask(knomi_config.sta_pwd));
     Serial.print("sta_auth: ");
     Serial.println(knomi_config.sta_auth);
     Serial.print("ap_ssid: ");
     Serial.println(knomi_config.ap_ssid);
     Serial.print("ap_pwd: ");
-    Serial.println(knomi_config.ap_pwd);
+    Serial.println(pwd_mask(knomi_config.ap_pwd));
     Serial.print("hostname: ");
     Serial.println(knomi_config.hostname);
-    Serial.print("moonraker_ip: ");
-    Serial.println(knomi_config.moonraker_ip);
-    Serial.print("moonraker_port: ");
-    Serial.println(knomi_config.moonraker_port);
-    Serial.print("moonraker_tool: ");
-    Serial.println(knomi_config.moonraker_tool);
+    for (uint8_t i = 0; i < MAX_PRINTERS; i++) {
+        Serial.printf("printer[%d]: name=%s ip=%s port=%s tool=%s\r\n", i,
+            knomi_config.printers[i].name, knomi_config.printers[i].ip,
+            knomi_config.printers[i].port, knomi_config.printers[i].tool);
+    }
+    Serial.print("active_printer: ");
+    Serial.println(knomi_config.active_printer);
     Serial.print("mode: ");
     Serial.println(knomi_config.mode);
+    Serial.print("screensaver_enabled: ");
+    Serial.println(knomi_config.screensaver_enabled);
     EEPROM.put<knomi_config_t>(0x00 + EEPROM_SIGN_SIZE, knomi_config);
+    Serial.print("web_password: "); Serial.println(pwd_mask(knomi_config.web_password));
     EEPROM.commit();
 }
 
@@ -246,7 +277,7 @@ restart:
             Serial.print("ap ssid: ");
             Serial.println(knomi_config.ap_ssid);
             Serial.print("ap pwd: ");
-            Serial.println(knomi_config.ap_pwd);
+            Serial.println(pwd_mask(knomi_config.ap_pwd));
             WiFi.softAPConfig(ap_local_ip, ap_gateway, ap_subnet);
             if (WiFi.softAP(knomi_config.ap_ssid, knomi_config.ap_pwd)) {
                 Serial.print("ap ip: ");
@@ -274,7 +305,7 @@ restart:
             Serial.print("sta ssid: ");
             Serial.println(knomi_config.sta_ssid);
             Serial.print("sta pwd: ");
-            Serial.println(knomi_config.sta_pwd);
+            Serial.println(pwd_mask(knomi_config.sta_pwd));
             WiFi.setMinSecurity(knomi_config.sta_auth);
             wl_status_t n = WiFi.begin(knomi_config.sta_ssid, knomi_config.sta_pwd);  /*Connecting to Defined Access point*/
             wifi_status = WIFI_STATUS_CONNECTING;
@@ -298,18 +329,28 @@ restart:
             wifi_refresh_connected();
             Serial.print("sta ip: ");
             Serial.println(WiFi.localIP());   /*Printing IP address of Connected network*/
+            // NTP - needed for the printing-screen ETA/finish-time display,
+            // which has no other source of wall-clock time on an ESP32
+            configTime(knomi_config.tz_offset_minutes * 60, 0, "pool.ntp.org", "time.nist.gov");
         }
     }
 
     //
     if (knomi_config_require & WEB_POST_MOONRAKER) {
         knomi_config_require &= ~WEB_POST_MOONRAKER;
-        Serial.print("klipper ip: ");
-        Serial.println(knomi_config.moonraker_ip);
-        Serial.print("port: ");
-        Serial.println(knomi_config.moonraker_port);
-        Serial.print("tool: ");
-        Serial.println(knomi_config.moonraker_tool);
+        printer_profile_t * active = &knomi_config.printers[knomi_config.active_printer];
+        Serial.printf("klipper active_printer=%d ip=%s port=%s tool=%s\r\n",
+            knomi_config.active_printer, active->ip, active->port, active->tool);
+    }
+
+    // timezone - just re-apply NTP with the new UTC offset, no reconnect needed
+    if (knomi_config_require & WEB_POST_TIMEZONE) {
+        knomi_config_require &= ~WEB_POST_TIMEZONE;
+        if (WiFi.status() == WL_CONNECTED) {
+            configTime(knomi_config.tz_offset_minutes * 60, 0, "pool.ntp.org", "time.nist.gov");
+        }
+        Serial.print("tz_offset_minutes: ");
+        Serial.println(knomi_config.tz_offset_minutes);
     }
 
     // refresh wifi scan

@@ -11,6 +11,12 @@ typedef enum {
 
 static lv_popup_status_t lv_popup_status = LV_POPUP_NULL;
 static lv_obj_t * previous_menu;
+// set just before lv_goto_popup_screen() for the unconnected/unready cases:
+// dismissing those needs to go to the printer picker, not back to
+// previous_menu - that screen is exactly where the still-unreachable
+// printer's data would be shown again, which re-triggers this same popup
+// next tick and turns one tap into a show/hide flicker loop.
+static bool popup_route_to_printer_select = false;
 
 void lv_popup_warning(const char * warning, bool clickable) {
     lv_textarea_set_text(ui_textarea_popup, warning);
@@ -41,14 +47,21 @@ void ui_event_popup_ok(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_CLICKED) {
-        lv_popup_remove(e);
+        if (popup_route_to_printer_select) {
+            popup_route_to_printer_select = false;
+            lv_popup_status = LV_POPUP_NULL;
+            previous_menu = NULL;
+            lv_printer_select_goto_screen(e);
+        } else {
+            lv_popup_remove(e);
+        }
     }
 }
 
-static void lv_goto_popup_screen(lv_popup_status_t state, const char * warning) {
+static void lv_goto_popup_screen(lv_popup_status_t state, const char * warning, bool clickable) {
     if (lv_popup_status == state) return;
     lv_popup_status = state;
-    lv_popup_warning(warning, false);
+    lv_popup_warning(warning, clickable);
 }
 
 static void lv_remove_popup_screen(void) {
@@ -57,14 +70,31 @@ static void lv_remove_popup_screen(void) {
     lv_popup_remove(NULL);
 }
 
+// moonraker_task sets moonraker.http_error_pending/http_error_msg instead of
+// calling lv_popup_warning() itself (see moonraker.cpp send_request()) - LVGL
+// calls have to happen on the LVGL task, and a cross-task call here was seen
+// to wedge both tasks against each other mid-print (2026-10-08).
+void lv_loop_http_error_popup(void) {
+    if (!moonraker.http_error_pending) return;
+    moonraker.http_error_pending = false;
+    popup_route_to_printer_select = false; // plain dismiss, not a printer-switch prompt
+    lv_popup_warning(moonraker.http_error_msg, true);
+}
+
 void lv_loop_popup_screen(void) {
     if (moonraker.unconnected) {
-        lv_goto_popup_screen(LV_POPUP_UNCONNECT, "Moonraker Connect failed\nPlease check Your printer or KNOMI IP");
+        // was previously clickable=false with no way off this screen at
+        // all for a printer that's legitimately offline (sleeping, powered
+        // down) - only escape used to be the physical BOOT button
+        popup_route_to_printer_select = true;
+        lv_goto_popup_screen(LV_POPUP_UNCONNECT, "Moonraker Connect failed\nTap to pick a different printer", true);
         return;
     }
     if (moonraker.unready) {
-        lv_goto_popup_screen(LV_POPUP_PRINTER_ERR, "Printer is Unoperational\nPlease check your Printer");
+        popup_route_to_printer_select = true;
+        lv_goto_popup_screen(LV_POPUP_PRINTER_ERR, "Printer is Unoperational\nTap to pick a different printer", true);
         return;
     }
+    popup_route_to_printer_select = false;
     lv_remove_popup_screen();
 }

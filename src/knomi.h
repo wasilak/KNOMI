@@ -8,6 +8,14 @@
 
 typedef void (*p_function_t)(void);
 
+#define MAX_PRINTERS 4
+typedef struct {
+    char name[16];
+    char ip[65]; // "192.168.255.255" or "<hostname>.local"
+    char port[6]; // "65536", max_len=6
+    char tool[7]; // "tool0"
+} printer_profile_t;
+
 typedef struct {
     char sta_ssid[33];
     char sta_pwd[65];
@@ -15,11 +23,13 @@ typedef struct {
     char ap_ssid[33];
     char ap_pwd[65];
     char hostname[16];
-    char moonraker_ip[65]; // "192.168.255.255" or "<hostname>.local"
-    char moonraker_port[6]; // "65536", max_len=6
-    char moonraker_tool[7]; // "tool0"
+    printer_profile_t printers[MAX_PRINTERS];
+    uint8_t active_printer; // index into printers[], only one is connected to at a time
     char mode[6]; // "ap":WIFI_MODE_AP, "sta":WIFI_MODE_STA, "apsta":WIFI_MODE_APSTA
     lv_color_t theme_color;
+    char web_password[65]; // HTTP Basic Auth password for the config web UI; empty = no auth required
+    bool screensaver_enabled; // true = idle GIF after 60s (default); false = live status screen instead
+    int16_t tz_offset_minutes; // UTC offset for NTP time / ETA finish-time display, e.g. +330 for IST
 } knomi_config_t;
 
 typedef struct {
@@ -43,11 +53,17 @@ extern knomi_wifi_scan_t wifi_scan;
 #define WEB_POST_RESTART              BIT(6)
 
 #define LOCAL_POST_LV_THEME_COLOR     BIT(7)
+#define WEB_POST_WEB_PASSWORD         BIT(8)
+#define WEB_POST_SCREENSAVER          BIT(9)
+#define WEB_POST_TIMEZONE             BIT(10)
 #define EEPROM_PARA_CHANGED     (WEB_POST_WIFI_CONFIG_AP   | \
                                  WEB_POST_WIFI_CONFIG_STA  | \
                                  WEB_POST_WIFI_CONFIG_MODE | \
                                  WEB_POST_LOCAL_HOSTNAME   | \
                                  WEB_POST_MOONRAKER        | \
+                                 WEB_POST_WEB_PASSWORD     | \
+                                 WEB_POST_SCREENSAVER      | \
+                                 WEB_POST_TIMEZONE         | \
                                  LOCAL_POST_LV_THEME_COLOR)
 
 

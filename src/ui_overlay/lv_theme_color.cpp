@@ -13,6 +13,21 @@ lv_color_t lv_theme_color(void) {
     return knomi_config.theme_color;
 }
 
+// polled from the LVGL task's own loop (lvgl_usr.cpp) - theme_color can now
+// also be set from the web UI's task, and the lv_obj_* restyle calls in
+// lv_theme_color_style() aren't safe to call from a task other than the one
+// running lv_timer_handler()
+void lv_loop_theme_color_sync(void) {
+    static lv_color_t last;
+    static bool first = true;
+    if (first || last.full != knomi_config.theme_color.full) {
+        first = false;
+        last = knomi_config.theme_color;
+        lv_btn_add_style();
+        lv_theme_color_style();
+    }
+}
+
 /**
  * Theme color for img
  */

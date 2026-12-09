@@ -373,11 +373,15 @@ text-align: center;">
         async function showPopupKlipper(){
             popup_clicked = false;
             popup_btn = false;
-            var ip = document.getElementById("ip").value;
-            var port = document.getElementById("port").value;
-            var tool = document.getElementById("tool").value;
+            var active = document.querySelector('input[name="active_printer"]:checked');
+            var idx = active ? active.value : "0";
+            var name = document.getElementById("printer" + idx + "_name").value;
+            var ip = document.getElementById("printer" + idx + "_ip").value;
+            var port = document.getElementById("printer" + idx + "_port").value;
+            var tool = document.getElementById("printer" + idx + "_tool").value;
             document.getElementById("popup_title_id").innerHTML="Klipper Config";
-            document.getElementById("popup_content_id").innerHTML="<div>" + "Klipper IP: "+ "<font color='#C02E2F'>" + ip + "</font><br>"
+            document.getElementById("popup_content_id").innerHTML="<div>" + "Active printer: " + "<font color='#C02E2F'>" + (name || ("#" + idx)) + "</font><br>"
+                                                                + "Klipper IP: "+ "<font color='#C02E2F'>" + ip + "</font><br>"
                                                                 + "Klipper Port: " + "<font color='#C02E2F'>" + port + "</font><br>"
                                                                 + "Tool ID: " + "<font color='#C02E2F'>" + tool + "</font><br></div>";
 
@@ -443,17 +447,34 @@ text-align: center;">
     <div class="card-grid">
       <div class="card">
         <form id="klipper-form" name="klipper-form" action="/" method="POST">
+            <p style="font-size: 0.8rem; color: grey;">Select the radio button of the printer you want this screen connected to. Up to 4 printers can be saved here.</p>
             <label class="ant-form-item-row">
-                <span>Klipper IP:&nbsp</span>
-                <input type="text" id ="ip" name="ip" $ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+                <input type="radio" id="printer0_active" name="active_printer" value="0" $printer0_active$>
+                <input type="text" id="printer0_name" name="printer0_name" $printer0_name$ maxlength="15" placeholder="name">
+                <input type="text" id="printer0_ip" name="printer0_ip" $printer0_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+                <input type="text" id="printer0_port" name="printer0_port" $printer0_port$ maxlength="5" placeholder="port">
+                <input type="text" id="printer0_tool" name="printer0_tool" $printer0_tool$ maxlength="6" placeholder="tool0">
             </label>
             <label class="ant-form-item-row">
-                <span>Klipper Port:&nbsp</span>
-                <input type="text" id ="port" name="port" $port$ maxlength="5">
+                <input type="radio" id="printer1_active" name="active_printer" value="1" $printer1_active$>
+                <input type="text" id="printer1_name" name="printer1_name" $printer1_name$ maxlength="15" placeholder="name">
+                <input type="text" id="printer1_ip" name="printer1_ip" $printer1_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+                <input type="text" id="printer1_port" name="printer1_port" $printer1_port$ maxlength="5" placeholder="port">
+                <input type="text" id="printer1_tool" name="printer1_tool" $printer1_tool$ maxlength="6" placeholder="tool0">
             </label>
             <label class="ant-form-item-row">
-                <span>Tool ID:&nbsp</span>
-                <input type="text" id ="tool" name="tool" $tool$ maxlength="6">
+                <input type="radio" id="printer2_active" name="active_printer" value="2" $printer2_active$>
+                <input type="text" id="printer2_name" name="printer2_name" $printer2_name$ maxlength="15" placeholder="name">
+                <input type="text" id="printer2_ip" name="printer2_ip" $printer2_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+                <input type="text" id="printer2_port" name="printer2_port" $printer2_port$ maxlength="5" placeholder="port">
+                <input type="text" id="printer2_tool" name="printer2_tool" $printer2_tool$ maxlength="6" placeholder="tool0">
+            </label>
+            <label class="ant-form-item-row">
+                <input type="radio" id="printer3_active" name="active_printer" value="3" $printer3_active$>
+                <input type="text" id="printer3_name" name="printer3_name" $printer3_name$ maxlength="15" placeholder="name">
+                <input type="text" id="printer3_ip" name="printer3_ip" $printer3_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+                <input type="text" id="printer3_port" name="printer3_port" $printer3_port$ maxlength="5" placeholder="port">
+                <input type="text" id="printer3_tool" name="printer3_tool" $printer3_tool$ maxlength="6" placeholder="tool0">
             </label>
         </form>
         <input type ="submit" id="submit-btn" value ="Submit" onclick="showPopupKlipper()">
@@ -513,8 +534,53 @@ text-align: center;">
               <span>Hostname:&nbsp</span>
               <input type="text" id ="hostname" name="hostname" $hostname$ maxlength="15">
           </label>
+          <label class="ant-form-item-row">
+              <span>Web UI Password:&nbsp</span>
+              <input type="password" id ="web-password" name="web_password" maxlength="64" placeholder="$web_password_status$">
+          </label>
+          <label class="ant-form-item-row">
+              <span style="font-size: 0.8rem; color: grey;">Login username for the password above is always "admin" - the browser will ask for it once a password is set.</span>
+          </label>
+          <label class="ant-form-item-row">
+              <span>Screensaver:&nbsp</span>
+              <input type="checkbox" id="screensaver" name="screensaver" $screensaver_checked$>
+              <span style="font-size: 0.8rem; color: grey;">Unchecked: show live temperatures instead of the idle animation.</span>
+          </label>
+          <label class="ant-form-item-row">
+              <span>Timezone (UTC offset, hours):&nbsp</span>
+              <input type="text" id="tz_offset" name="tz_offset" $tz_offset$ maxlength="6" placeholder="e.g. 1 or -5 or 5.5">
+              <span style="font-size: 0.8rem; color: grey;">Used for the printing screen's estimated finish time.</span>
+          </label>
+          <label class="ant-form-item-row">
+              <span>Theme Color:&nbsp</span>
+              <input type="color" id="theme_color" name="theme_color" $theme_color_hex$>
+          </label>
         </form>
         <input type ="submit" id="submit-btn" value ="Submit" onclick="showPopupKnomi()">
+      </div>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <p style="font-size: 0.8rem; color: grey; text-align: left;">
+          STA IP: $info_sta_ip$<br>
+          AP IP: $info_ap_ip$<br>
+          Local: $info_local$<br>
+          Klipper host: $info_host$<br>
+          Firmware: $info_fw_version$<br>
+          Heap: $info_heap$
+        </p>
+      </div>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <a href="/config/export"><input type="submit" style="background-color: #209ADE" id="sys-btn" value="Download Config Backup"></a>
+        <span style="width: 10px;"></span>
+        <form id="config-import-form" name="config-import-form" action="/config/import" method="POST" enctype="multipart/form-data">
+            <input type="file" id="config-import-file" name="config" accept=".json" style="display:none"
+                   onchange="document.getElementById('config-import-form').submit()">
+            <input type="submit" style="background-color: #209ADE" id="sys-btn" value="Restore Config Backup"
+                   onclick="event.preventDefault(); document.getElementById('config-import-file').click();">
+        </form>
       </div>
     </div>
     <div class="card-grid">

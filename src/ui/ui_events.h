@@ -36,6 +36,7 @@ void ui_event_popup_ok(lv_event_t * e);
 void lv_colorwheel_value_change(lv_event_t * e);
 void lv_colorwheel_btn_ok(lv_event_t * e);
 void lv_test_sensor_btn_ok(lv_event_t * e);
+void lv_printer_select_goto_screen(lv_event_t * e);
 
 #ifdef __cplusplus
 } /*extern "C"*/

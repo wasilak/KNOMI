@@ -17,6 +17,12 @@
 
 #define WIFI_STA_TIMEOUT 15000  // 15s
 
+// HTTP Basic Auth username for the config web UI (see knomi_config.web_password
+// for the password, which the user sets - there's no UI field for the username
+// since it's fixed, so the login page must show it as a hint or users get stuck
+// at the browser's auth prompt not knowing what to type).
+#define WEB_AUTH_USERNAME "admin"
+
 // BTT red color for UI (RGB888)
 #define LV_32BIT_BTT_RED    0xC02F30
 #define LV_32BIT_BTT_BLUE   0x209ADE

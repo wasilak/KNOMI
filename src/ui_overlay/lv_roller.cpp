@@ -30,7 +30,10 @@ char gcode_options[1024];
 char service_options[1024];
 static lv_roller_menu_t roller_menu[UI_ROLLER_MENU_NUM] = {
     {
-        .options = "UI color\nBacklight\nKlipper Control\nService Control\nHost Control\nKnomi Info\nFactory Reset",
+        // Printers first, not last - switching printers in idle mode used to
+        // mean scrolling this whole list to the bottom every time, which is
+        // exactly the "big fingers, tedious scrolling" complaint this fixes.
+        .options = "Printers\nUI color\nBacklight\nKlipper Control\nService Control\nHost Control\nKnomi Info\nFactory Reset",
         .sel_opt = 0,
         .this_type = UI_ROLLER_SETTING,
         .previous_menu = &ui_ScreenTemp,
@@ -229,33 +232,38 @@ void lv_roller_set_service(void) {
 void lv_roller_setting_clicked(lv_event_t * e, uint16_t opt_id) {
     switch (opt_id) {
         case 0:
+            lv_printer_select_goto_screen(e);
+            break;
+        case 1:
             roller_menu[UI_ROLLER_SETTING_THEME].sel_opt = lv_roller_theme_color_id();
             lv_roller_set_type(UI_ROLLER_SETTING_THEME);
             break;
-        case 1:
+        case 2:
             _ui_screen_change(&ui_ScreenBacklight, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, NULL);
             break;
-        case 2:
+        case 3:
             lv_roller_set_type(UI_ROLLER_CONTROL_KLIPPER);
             break;
-        case 3:
+        case 4:
             // lv_roller_set_type(UI_ROLLER_SERVICE);
             lv_roller_set_service();
             break;
-        case 4:
+        case 5:
             lv_roller_set_type(UI_ROLLER_CONTROL_HOST);
             break;
-        case 5:
+        case 6:
         {
             lv_label_set_text(ui_label_sta_ip, WiFi.localIP().toString().c_str());
             lv_label_set_text(ui_label_ap_ip, WiFi.softAPIP().toString().c_str());
             lv_label_set_text_fmt(ui_label_local, "%s.local", knomi_config.hostname);
-            lv_label_set_text_fmt(ui_label_host, "%s:%s", knomi_config.moonraker_ip, knomi_config.moonraker_port);
+            lv_label_set_text_fmt(ui_label_host, "%s:%s",
+                knomi_config.printers[knomi_config.active_printer].ip,
+                knomi_config.printers[knomi_config.active_printer].port);
 
             _ui_screen_change(&ui_ScreenInfo, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, NULL);
             break;
         }
-        case 6:
+        case 7:
             lv_dialog_goto_reset_wifi();
             break;
     }

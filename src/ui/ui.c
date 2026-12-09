@@ -111,12 +111,9 @@ void ui_event_ScreenPrinting(lv_event_t * e);
 lv_obj_t * ui_ScreenPrinting;
 lv_obj_t * ui_label_printing_progress;
 lv_obj_t * ui_arc_printing_progress;
-lv_obj_t * ui_slider_printing_acc_x;
-lv_obj_t * ui_label_printing_acc_x;
-lv_obj_t * ui_slider_printing_acc_y;
-lv_obj_t * ui_label_printing_acc_y;
-lv_obj_t * ui_slider_printing_acc_z;
-lv_obj_t * ui_label_printing_acc_z;
+lv_obj_t * ui_label_printing_layer;
+lv_obj_t * ui_label_printing_eta;
+lv_obj_t * ui_label_printing_finish;
 lv_obj_t * ui_arc_bg_1;
 lv_obj_t * ui_arc_bg_2_1;
 lv_obj_t * ui_arc_bg_2_2;
@@ -443,6 +440,10 @@ void ui_event_ScreenPrinting(lv_event_t * e)
     if(event_code == LV_EVENT_GESTURE &&  lv_indev_get_gesture_dir(lv_indev_get_act()) == LV_DIR_BOTTOM) {
         lv_indev_wait_release(lv_indev_get_act());
         lv_dialog_goto_pause_resume(e);
+    }
+    if(event_code == LV_EVENT_GESTURE &&  lv_indev_get_gesture_dir(lv_indev_get_act()) == LV_DIR_LEFT) {
+        lv_indev_wait_release(lv_indev_get_act());
+        lv_printer_select_goto_screen(e);
     }
 }
 void ui_event_ScreenRoller(lv_event_t * e)

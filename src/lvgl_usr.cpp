@@ -49,19 +49,6 @@ void lvgl_ui_task(void * parameter) {
     lvgl_hal_init();
     ui_init();
 
-#ifndef LIS2DW_SUPPORT
-    // progress in center if no lis2dw accelerometer data to display
-    lv_obj_set_y(ui_label_printing_progress, 0);
-    lv_obj_set_align(ui_label_printing_progress, LV_ALIGN_CENTER);
-    // delete unused accelerometer data
-    lv_obj_del(ui_slider_printing_acc_x);
-    lv_obj_del(ui_slider_printing_acc_y);
-    lv_obj_del(ui_slider_printing_acc_z);
-    lv_obj_del(ui_label_printing_acc_x);
-    lv_obj_del(ui_label_printing_acc_y);
-    lv_obj_del(ui_label_printing_acc_z);
-#endif
-
     lv_obj_t * label = lv_label_create(ui_ScreenTestImg);
     lv_obj_set_size(label, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, -30);
@@ -122,18 +109,24 @@ void lvgl_ui_task(void * parameter) {
         if (status == WIFI_STATUS_CONNECTED) {
 
             lv_loop_popup_screen();
+            lv_loop_http_error_popup();
             lv_loop_set_temp_screen();
 
             if (!moonraker.unconnected && !moonraker.unready) {
                 if (moonraker.data_unlock) {
+                    // also gates _value(): it reads the same moonraker.data fields
+                    // written by moonraker_task, so it needs the same guard against
+                    // reading mid-update as the screen-switch logic above.
                     lv_loop_moonraker_change_screen();
+                    lv_loop_moonraker_change_screen_value();
                 }
-                lv_loop_moonraker_change_screen_value();
             }
         }
 
         lv_loop_auto_idle(status);
         lv_loop_btn_event();
+        lv_loop_theme_color_sync();
+        lv_loop_printer_select();
 
         delay(5);
     }

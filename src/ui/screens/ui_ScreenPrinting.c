@@ -44,93 +44,38 @@ void ui_ScreenPrinting_screen_init(void)
     lv_obj_set_style_bg_color(ui_arc_printing_progress, lv_color_hex(0xFFFFFF), LV_PART_KNOB | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_arc_printing_progress, 0, LV_PART_KNOB | LV_STATE_DEFAULT);
 
-    ui_slider_printing_acc_x = lv_slider_create(ui_ScreenPrinting);
-    lv_obj_set_width(ui_slider_printing_acc_x, 18);
-    lv_obj_set_height(ui_slider_printing_acc_x, 58);
-    lv_obj_set_x(ui_slider_printing_acc_x, 82);
-    lv_obj_set_y(ui_slider_printing_acc_x, 115);
-    lv_obj_clear_flag(ui_slider_printing_acc_x,
-                      LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE |
-                      LV_OBJ_FLAG_SNAPPABLE);     /// Flags
-    lv_obj_set_style_radius(ui_slider_printing_acc_x, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_x, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_x, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // Layer N/M - replaces the X/Y/Z accelerometer vibration sliders that used
+    // to sit here: live vibration readout wasn't useful info to have on the
+    // printing screen, current layer/total layer is. Stays small/grey since
+    // it's secondary info and often empty (not every slicer reports it).
+    ui_label_printing_layer = lv_label_create(ui_ScreenPrinting);
+    lv_obj_set_width(ui_label_printing_layer, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_label_printing_layer, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_align(ui_label_printing_layer, LV_ALIGN_CENTER);
+    lv_obj_set_y(ui_label_printing_layer, 32);
+    lv_label_set_text(ui_label_printing_layer, "");
+    lv_obj_set_style_text_color(ui_label_printing_layer, lv_color_hex(0xAAAAAA), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_label_printing_layer, &ui_font_InterSemiBold14, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    lv_obj_set_style_radius(ui_slider_printing_acc_x, 0, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_x, lv_color_hex(0xFFFFFF), LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_x, 0, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_img_src(ui_slider_printing_acc_x, &ui_img_acc_png, LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    // ETA: "Xh Ym left" - same warm yellow as the big percentage, bigger than
+    // before so it reads at a glance, not just on close inspection
+    ui_label_printing_eta = lv_label_create(ui_ScreenPrinting);
+    lv_obj_set_width(ui_label_printing_eta, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_label_printing_eta, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_align(ui_label_printing_eta, LV_ALIGN_CENTER);
+    lv_obj_set_y(ui_label_printing_eta, 54);
+    lv_label_set_text(ui_label_printing_eta, "");
+    lv_obj_set_style_text_color(ui_label_printing_eta, lv_color_hex(0xFFD164), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_label_printing_eta, &ui_font_InterSemiBold20, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_x, lv_color_hex(0xFFFFFF), LV_PART_KNOB | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_x, 0, LV_PART_KNOB | LV_STATE_DEFAULT);
-
-    ui_label_printing_acc_x = lv_label_create(ui_ScreenPrinting);
-    lv_obj_set_width(ui_label_printing_acc_x, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_label_printing_acc_x, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_label_printing_acc_x, 85);
-    lv_obj_set_y(ui_label_printing_acc_x, 175);
-    lv_label_set_text(ui_label_printing_acc_x, "X");
-    lv_obj_set_style_text_font(ui_label_printing_acc_x, &ui_font_InterSemiBold16, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_slider_printing_acc_y = lv_slider_create(ui_ScreenPrinting);
-    lv_obj_set_width(ui_slider_printing_acc_y, 18);
-    lv_obj_set_height(ui_slider_printing_acc_y, 58);
-    lv_obj_set_x(ui_slider_printing_acc_y, 0);
-    lv_obj_set_y(ui_slider_printing_acc_y, 115);
-    lv_obj_set_align(ui_slider_printing_acc_y, LV_ALIGN_TOP_MID);
-    lv_obj_clear_flag(ui_slider_printing_acc_y,
-                      LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE |
-                      LV_OBJ_FLAG_SNAPPABLE);     /// Flags
-    lv_obj_set_style_radius(ui_slider_printing_acc_y, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_y, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_y, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_obj_set_style_radius(ui_slider_printing_acc_y, 0, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_y, lv_color_hex(0xFFFFFF), LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_y, 0, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_img_src(ui_slider_printing_acc_y, &ui_img_acc_png, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_y, lv_color_hex(0xFFFFFF), LV_PART_KNOB | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_y, 0, LV_PART_KNOB | LV_STATE_DEFAULT);
-
-    ui_label_printing_acc_y = lv_label_create(ui_ScreenPrinting);
-    lv_obj_set_width(ui_label_printing_acc_y, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_label_printing_acc_y, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_label_printing_acc_y, 0);
-    lv_obj_set_y(ui_label_printing_acc_y, 175);
-    lv_obj_set_align(ui_label_printing_acc_y, LV_ALIGN_TOP_MID);
-    lv_label_set_text(ui_label_printing_acc_y, "Y");
-    lv_obj_set_style_text_font(ui_label_printing_acc_y, &ui_font_InterSemiBold16, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_slider_printing_acc_z = lv_slider_create(ui_ScreenPrinting);
-    lv_obj_set_width(ui_slider_printing_acc_z, 18);
-    lv_obj_set_height(ui_slider_printing_acc_z, 58);
-    lv_obj_set_x(ui_slider_printing_acc_z, -80);
-    lv_obj_set_y(ui_slider_printing_acc_z, 115);
-    lv_obj_set_align(ui_slider_printing_acc_z, LV_ALIGN_TOP_RIGHT);
-    lv_obj_clear_flag(ui_slider_printing_acc_z,
-                      LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE |
-                      LV_OBJ_FLAG_SNAPPABLE);     /// Flags
-    lv_obj_set_style_radius(ui_slider_printing_acc_z, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_z, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_z, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_obj_set_style_radius(ui_slider_printing_acc_z, 0, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_z, lv_color_hex(0xFFFFFF), LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_z, 0, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_img_src(ui_slider_printing_acc_z, &ui_img_acc_png, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-
-    lv_obj_set_style_bg_color(ui_slider_printing_acc_z, lv_color_hex(0xFFFFFF), LV_PART_KNOB | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_slider_printing_acc_z, 0, LV_PART_KNOB | LV_STATE_DEFAULT);
-
-    ui_label_printing_acc_z = lv_label_create(ui_ScreenPrinting);
-    lv_obj_set_width(ui_label_printing_acc_z, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_label_printing_acc_z, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_label_printing_acc_z, -85);
-    lv_obj_set_y(ui_label_printing_acc_z, 175);
-    lv_obj_set_align(ui_label_printing_acc_z, LV_ALIGN_TOP_RIGHT);
-    lv_label_set_text(ui_label_printing_acc_z, "Z");
-    lv_obj_set_style_text_font(ui_label_printing_acc_z, &ui_font_InterSemiBold16, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // finish clock time: own line below the countdown, plain white
+    ui_label_printing_finish = lv_label_create(ui_ScreenPrinting);
+    lv_obj_set_width(ui_label_printing_finish, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_label_printing_finish, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_align(ui_label_printing_finish, LV_ALIGN_CENTER);
+    lv_obj_set_y(ui_label_printing_finish, 80);
+    lv_label_set_text(ui_label_printing_finish, "");
+    lv_obj_set_style_text_font(ui_label_printing_finish, &ui_font_InterSemiBold16, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_arc_bg_1 = lv_arc_create(ui_ScreenPrinting);
     lv_obj_set_width(ui_arc_bg_1, 240);
