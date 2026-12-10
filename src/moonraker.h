@@ -77,6 +77,10 @@ class MOONRAKER {
         String print_filename;  // print_stats.filename of the current print
         uint32_t gcode_start_byte, gcode_end_byte;
         int16_t z_layer_candidate;
+        // layer count matching the Z-derived current layer: from the object
+        // height, since the slicer's layer_count also counts support layers
+        // printed at their own height (979 vs 646 on a real print)
+        int16_t z_total_layer;
         uint32_t last_metadata_try_ms;
         int last_code;          // HTTP code of the last status-poll request (<= 0: transport error)
         uint8_t fail_count;
@@ -92,13 +96,14 @@ class MOONRAKER {
 
 extern MOONRAKER moonraker;
 
-// Mainsail-style time estimates, shared by the screen and /api/status:
+// Time left, shared by the screen and /api/status:
 //   file     = print_duration / progress - print_duration (file-relative progress)
 //   filament = print_duration / (filament_used / filament_total) - print_duration
 //   slicer   = estimated_time - print_duration
-// Methods giving <= 0 are dropped. left_s = mean(file, filament), or the
-// slicer value early in a print; finish_s = mean(file, filament, slicer),
-// 0 if none. Both capped at 99 h. Returns false when nothing is known yet.
+// Methods giving <= 0 are dropped. measured = mean(file, filament);
+// left = (1 - progress) * slicer + progress * measured when both exist,
+// else whichever exists. finish_s = left_s ("Done" = now + left).
+// Capped at 99 h. Returns false when nothing is known yet.
 bool moonraker_eta(const moonraker_data_t & d, uint32_t * left_s, uint32_t * finish_s);
 
 // percent-encode a file path for a Moonraker query string (keeps '/')

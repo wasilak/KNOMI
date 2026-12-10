@@ -43,6 +43,7 @@ void MOONRAKER::clear_work(void) {
     print_filename = "";
     gcode_start_byte = gcode_end_byte = 0;
     z_layer_candidate = -1;
+    z_total_layer = -1;
     last_metadata_try_ms = 0;
 }
 
@@ -241,6 +242,7 @@ void MOONRAKER::get_progress(void) {
         work.total_layer = -1;
         work.current_layer = -1;
         z_layer_candidate = -1;
+        z_total_layer = -1;
         last_metadata_try_ms = 0;
     }
     strlcpy(work.file_path, path_only_gcode(filename.c_str()), sizeof(work.file_path));
@@ -281,6 +283,7 @@ void MOONRAKER::get_progress(void) {
     if (!cur_layer.isNull()) {
         work.current_layer = cur_layer.as<int16_t>();
     } else if (work.layer_height > 0) {
+        if (z_total_layer > 0) work.total_layer = z_total_layer;
         double z = status["toolhead"]["position"][2].as<double>();
         int16_t computed = (int16_t)(1 + floor((z - work.first_layer_height) / work.layer_height + 0.001));
         if (computed < 1) computed = 1;
@@ -308,6 +311,7 @@ bool MOONRAKER::get_file_metadata(const String & filename) {
     f["filament_total"] = true;
     f["gcode_start_byte"] = true;
     f["gcode_end_byte"] = true;
+    f["object_height"] = true;
     JsonDocument json_parse;
     DeserializationError json_err = deserializeJson(json_parse, meta, DeserializationOption::Filter(filter));
     if (json_err) {
@@ -324,6 +328,10 @@ bool MOONRAKER::get_file_metadata(const String & filename) {
     gcode_end_byte = r["gcode_end_byte"] | 0u;
     JsonVariant lc = r["layer_count"];
     if (!lc.isNull()) work.total_layer = lc.as<int16_t>();
+    float object_height = r["object_height"] | 0.0f;
+    z_total_layer = -1;
+    if (work.layer_height > 0 && object_height > work.first_layer_height)
+        z_total_layer = (int16_t)lroundf((object_height - work.first_layer_height) / work.layer_height) + 1;
     return true;
 }
 
@@ -426,26 +434,36 @@ void moonraker_task(void * parameter) {
 
 bool moonraker_eta(const moonraker_data_t & data, uint32_t * left_s, uint32_t * finish_s) {
     double d = data.print_duration;
-    double est_file = (data.progress_f > 0) ? d / data.progress_f - d : 0;
+    double p = data.progress_f;
+    double est_file = (p > 0) ? d / p - d : 0;
     double est_fil = 0;
     if (data.filament_total > 0 && data.filament_used > 0)
         est_fil = d / (data.filament_used / data.filament_total) - d;
     double est_slicer = (data.slicer_estimated_time > 0) ? (double)data.slicer_estimated_time - d : 0;
 
-    double left_sum = 0, eta_sum = 0;
-    int left_n = 0, eta_n = 0;
-    if (d > 0 && est_file > 0) { left_sum += est_file; left_n++; eta_sum += est_file; eta_n++; }
-    if (d > 0 && est_fil > 0) { left_sum += est_fil; left_n++; eta_sum += est_fil; eta_n++; }
-    if (est_slicer > 0) { eta_sum += est_slicer; eta_n++; }
-    // early in a print only the slicer estimate exists; use it for both
-    if (left_n == 0 && est_slicer > 0) { left_sum = est_slicer; left_n = 1; }
-    if (left_n == 0) return false;
+    double measured_sum = 0;
+    int measured_n = 0;
+    if (d > 0 && est_file > 0) { measured_sum += est_file; measured_n++; }
+    if (d > 0 && est_fil > 0) { measured_sum += est_fil; measured_n++; }
+    double measured = measured_n ? measured_sum / measured_n : 0;
 
-    // tiny early progress gives huge extrapolations; cap at 99 h
+    double left;
+    if (est_slicer > 0 && measured > 0) {
+        // early on, d / p overshoots badly (slow, byte-heavy first layers:
+        // 22 h instead of 6.6 h at 3 %), so trust the slicer by (1 - p)
+        double w = p < 0 ? 0 : (p > 1 ? 1 : p);
+        left = (1 - w) * est_slicer + w * measured;
+    } else if (measured > 0) {
+        left = measured;
+    } else if (est_slicer > 0) {
+        left = est_slicer;
+    } else {
+        return false;
+    }
+
+    // cap at 99 h
     const double cap_s = 99.0 * 3600;
-    double left = left_sum / left_n;
     *left_s = (uint32_t)(left > cap_s ? cap_s : left);
-    double eta = eta_n ? eta_sum / eta_n : 0;
-    *finish_s = (uint32_t)(eta > cap_s ? cap_s : eta);
+    *finish_s = *left_s;
     return true;
 }

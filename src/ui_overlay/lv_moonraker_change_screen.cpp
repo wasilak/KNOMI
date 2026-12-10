@@ -278,7 +278,7 @@ void lv_loop_moonraker_change_screen_value(void) {
             lv_label_set_text(ui_label_printing_layer, layer_buffer);
         }
     }
-    // Time left and finish clock (moonraker_eta(): Mainsail's method). The
+    // Time left and finish clock (moonraker_eta()). The
     // clock needs NTP (configTzTime(), wifi_setup.cpp); without a sync only
     // "left" is shown.
     static float eta_progress = -1;
