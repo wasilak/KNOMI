@@ -25,24 +25,12 @@ public:
   CaptiveRequestHandler() {}
   virtual ~CaptiveRequestHandler() {}
 
-  bool canHandle(AsyncWebServerRequest *request){
-    //request->addInterestingHeader("ANY");
+  bool canHandle(AsyncWebServerRequest *request) const override {
     return true;
   }
 
-  void handleRequest(AsyncWebServerRequest *request) {
-    request->send_P(200, "text/html", captive_html);
-  }
-};
-
-// Keeps Origin/Referer on every request (this server drops headers no
-// handler asked for) so same_origin() can see them. Never handles anything.
-class KeepOriginHeaders : public AsyncWebHandler {
-public:
-  bool canHandle(AsyncWebServerRequest *request) {
-    request->addInterestingHeader("Origin");
-    request->addInterestingHeader("Referer");
-    return false;
+  void handleRequest(AsyncWebServerRequest *request) override {
+    request->send(200, "text/html", captive_html);
   }
 };
 
@@ -258,19 +246,18 @@ void webserver_setup(void) {
     } else {
         Serial.println("mDNS start ok!");
     }
-    server.addHandler(new KeepOriginHeaders()); // must be first
     AsyncElegantOTA.setAuthCheck(ota_auth_check);
     AsyncElegantOTA.begin(&server);
 
     server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest *request){
-        AsyncWebServerResponse *response = request->beginResponse_P(200, "image/x-icon", btt_logo_only_ico, sizeof(btt_logo_only_ico));
+        AsyncWebServerResponse *response = request->beginResponse(200, "image/x-icon", btt_logo_only_ico, sizeof(btt_logo_only_ico));
         request->send(response);
     });
 
     server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){
         if (!web_auth_ok(request))
             return request->requestAuthentication();
-        request->send_P(200, "text/html", index_html, knomi_html_processor);
+        request->send(200, "text/html", index_html, knomi_html_processor);
     });
 
     server.on("/", HTTP_POST, [](AsyncWebServerRequest *request){
@@ -286,7 +273,7 @@ void webserver_setup(void) {
         uint16_t post_require = WEB_POST_NULL;
         int paramsNr = request->params();
         for (int i = 0; i < paramsNr; i++) {
-            AsyncWebParameter* p = request->getParam(i);
+            const AsyncWebParameter* p = request->getParam(i);
             // names only: values include Wi-Fi and web passwords
             Serial.printf("param: %s\r\n", p->name().c_str());
 
@@ -313,7 +300,7 @@ void webserver_setup(void) {
         // handled separately from web_post_info: an empty submission must mean
         // "leave the current password unchanged", not "clear it to empty" -
         // the generic diff-and-overwrite loop above can't express that.
-        AsyncWebParameter * p_web_pwd = request->getParam("web_password", true);
+        const AsyncWebParameter * p_web_pwd = request->getParam("web_password", true);
         if (p_web_pwd && p_web_pwd->value().length() > 0) {
             strlcpy(knomi_config.web_password, p_web_pwd->value().c_str(), sizeof(knomi_config.web_password));
             post_require |= WEB_POST_WEB_PASSWORD;
@@ -330,7 +317,7 @@ void webserver_setup(void) {
                 post_require |= WEB_POST_SCREENSAVER;
             }
 
-            AsyncWebParameter * p_tz = request->getParam("tz_offset", true);
+            const AsyncWebParameter * p_tz = request->getParam("tz_offset", true);
             if (p_tz && p_tz->value().length() > 0) {
                 float tz_h = p_tz->value().toFloat();
                 if (tz_h < -12.0f) tz_h = -12.0f;
@@ -343,7 +330,7 @@ void webserver_setup(void) {
             }
 
             // POSIX TZ rule (with DST); empty = fixed offset above
-            AsyncWebParameter * p_tz_posix = request->getParam("tz_posix", true);
+            const AsyncWebParameter * p_tz_posix = request->getParam("tz_posix", true);
             if (p_tz_posix && p_tz_posix->value().length() < sizeof(knomi_config.tz_posix)
                 && strcmp(p_tz_posix->value().c_str(), knomi_config.tz_posix) != 0) {
                 strlcpy(knomi_config.tz_posix, p_tz_posix->value().c_str(), sizeof(knomi_config.tz_posix));
@@ -354,7 +341,7 @@ void webserver_setup(void) {
             // write happens here; the actual lv_obj_* restyle has to run on
             // the LVGL task (lv_loop_theme_color_sync() in lv_theme_color.cpp
             // polls knomi_config.theme_color for this), not this web task.
-            AsyncWebParameter * p_color = request->getParam("theme_color", true);
+            const AsyncWebParameter * p_color = request->getParam("theme_color", true);
             if (p_color && p_color->value().length() == 7 && p_color->value().charAt(0) == '#') {
                 uint32_t hex = strtoul(p_color->value().c_str() + 1, NULL, 16);
                 lv_color_t new_color = lv_color_hex(hex);
@@ -368,12 +355,12 @@ void webserver_setup(void) {
         // printer profiles + active selection: text inputs always submit (even
         // empty), so presence of "active_printer" tells us this submission is
         // the printer-profiles form.
-        AsyncWebParameter * p_active = request->getParam("active_printer", true);
+        const AsyncWebParameter * p_active = request->getParam("active_printer", true);
         if (p_active) {
             for (uint8_t i = 0; i < MAX_PRINTERS; i++) {
                 char param_name[16];
                 printer_profile_t * p = &knomi_config.printers[i];
-                AsyncWebParameter * pp;
+                const AsyncWebParameter * pp;
 
                 snprintf(param_name, sizeof(param_name), "printer%d_name", i);
                 pp = request->getParam(param_name, true);
@@ -444,7 +431,7 @@ void webserver_setup(void) {
                     "Saved - this takes effect immediately, no restart needed."
                     "<br><a href=\"/\">Return to Home Page</a></body></html>");
         } else {
-            request->send_P(200, "text/html", index_html, knomi_html_processor);
+            request->send(200, "text/html", index_html, knomi_html_processor);
         }
     });
 

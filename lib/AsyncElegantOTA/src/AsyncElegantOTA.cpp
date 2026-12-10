@@ -60,7 +60,7 @@ void AsyncElegantOtaClass::begin(AsyncWebServer *server, const char* username, c
 
     _server->on("/update", HTTP_GET, [&](AsyncWebServerRequest *request){
         if(!authorized(request)) return request->requestAuthentication();
-        AsyncWebServerResponse *response = request->beginResponse_P(200, "text/html", ELEGANT_HTML, ELEGANT_HTML_SIZE);
+        AsyncWebServerResponse *response = request->beginResponse(200, "text/html", ELEGANT_HTML, ELEGANT_HTML_SIZE);
         response->addHeader("Content-Encoding", "gzip");
         request->send(response);
     });
