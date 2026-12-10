@@ -15,7 +15,7 @@ typedef struct {
     int16_t nozzle_target;
     uint8_t progress;  // 0-100, file-relative like Mainsail's default
     float progress_f;  // 0.0-1.0, same value unrounded (ETA math needs it)
-    char file_path[32];
+    char file_path[128]; // name without the path; the web card ellipsizes it
     int16_t current_layer; // -1 when the slicer/macro never reported layer info for this print
     int16_t total_layer;
     uint32_t print_duration; // seconds elapsed (Klipper: excludes pre-extrusion time and pauses)

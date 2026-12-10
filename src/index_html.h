@@ -487,6 +487,7 @@ function poll() {
       el("st-time").textContent = d.printing ? hms(d.duration) : "--";
       el("st-progress").hidden = !d.printing;
       el("st-file").textContent = d.file;
+      el("st-file").title = d.file;
       el("st-pct").textContent = d.progress + "%";
       el("st-pct-b").style.width = d.progress + "%";
       el("st-left").textContent = d.left ? hms(d.left) + " left" : "";
