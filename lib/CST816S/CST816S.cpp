@@ -100,7 +100,6 @@ bool CST816S::read_raw(uint8_t reg, uint8_t *data, uint32_t len) {
   // Read bytes from the slave
   uint8_t bytesReceived = i2c->requestFrom(_i2caddr, len);
   if((bool)bytesReceived){ //If received more than zero bytes
-    uint8_t temp[bytesReceived];
     i2c->readBytes(data, bytesReceived);
   }
   return true;

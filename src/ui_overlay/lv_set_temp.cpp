@@ -37,7 +37,7 @@ void lv_set_temp_back_to_previous(lv_event_t * e) {
 
 // button
 void lv_set_temp_btn_ok(lv_event_t * e) {
-    char string_buffer[10];
+    char string_buffer[16]; // "M104 S-32768"
     const char * gcode = (lv_set_temp_type == UI_TEMP_NOZZLE) ? "M104" : "M140";
     snprintf(string_buffer, sizeof(string_buffer), "%s S%d", gcode, last_frontend_target);
     moonraker.post_gcode_to_queue(string_buffer);
@@ -123,7 +123,7 @@ void lv_loop_set_temp_screen(void) {
     }
 
     if (last_frontend_target != frontend_target) {
-        char string_buffer[8];
+        char string_buffer[12]; // "-32768℃", ℃ is 3 bytes
         last_frontend_target = frontend_target;
         snprintf(string_buffer, sizeof(string_buffer), "%d℃", last_frontend_target);
         lv_label_set_text(ui_set_temp_target, string_buffer);

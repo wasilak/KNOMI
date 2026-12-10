@@ -69,11 +69,11 @@ void lv_loop_btn_event(void) {
         lv_slider_set_value(ui_slider_acc_z, abs(lis2dw12_acc[2]) / 10, LV_ANIM_ON);
 
         char buf[10];
-        snprintf(buf, sizeof(buf), "%d", lis2dw12_acc[0] / 100);
+        snprintf(buf, sizeof(buf), "%ld", (long)(lis2dw12_acc[0] / 100));
         lv_label_set_text(ui_label_test_x, buf);
-        snprintf(buf, sizeof(buf), "%d", lis2dw12_acc[1] / 100);
+        snprintf(buf, sizeof(buf), "%ld", (long)(lis2dw12_acc[1] / 100));
         lv_label_set_text(ui_label_test_y, buf);
-        snprintf(buf, sizeof(buf), "%d", lis2dw12_acc[2] / 100);
+        snprintf(buf, sizeof(buf), "%ld", (long)(lis2dw12_acc[2] / 100));
         lv_label_set_text(ui_label_test_z, buf);
     }
 #endif
