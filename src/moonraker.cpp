@@ -298,6 +298,12 @@ void MOONRAKER::update_progress(JsonObject status) {
         work.current_layer = cur_layer.as<int16_t>();
     } else if (work.layer_height > 0) {
         if (z_total_layer > 0) work.total_layer = z_total_layer;
+        if (work.filament_used <= 0) {
+            // PRINT_START (homing, probing, mesh) moves Z but is no layer yet
+            work.current_layer = -1;
+            z_layer_candidate = -1;
+            return;
+        }
         double z = status["toolhead"]["position"][2].as<double>();
         int16_t computed = (int16_t)(1 + floor((z - work.first_layer_height) / work.layer_height + 0.001));
         if (computed < 1) computed = 1;
