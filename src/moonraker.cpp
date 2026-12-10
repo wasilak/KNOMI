@@ -156,6 +156,13 @@ bool MOONRAKER::post_to_queue(String path) {
     if (post_queue.count >= QUEUE_LEN) {
         xSemaphoreGive(queue_lock);
         Serial.println("moonraker post queue overflow!");
+        // tell the user instead of dropping the tap silently; timeout 0: a
+        // caller that already holds data_lock must not deadlock here
+        if (xSemaphoreTake(data_lock, 0) == pdTRUE) {
+            strlcpy(http_error_msg, "Printer busy:\ncommand not sent", sizeof(http_error_msg));
+            http_error_pending = true;
+            xSemaphoreGive(data_lock);
+        }
         return false;
     }
     post_queue.queue[post_queue.index_w] = path;
