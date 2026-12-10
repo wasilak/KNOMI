@@ -423,3 +423,29 @@ void moonraker_task(void * parameter) {
 // Klipper Control: Restart Firmware Restart. /printer/restart, /printer/firmware_restart
 // Service Control: stop start restart. POST /machine/services/stop|restart|start?service={name}
 // Host Control: Reboot, Shutdown. POST /machine/shutdown, POST /machine/reboot
+
+bool moonraker_eta(const moonraker_data_t & data, uint32_t * left_s, uint32_t * finish_s) {
+    double d = data.print_duration;
+    double est_file = (data.progress_f > 0) ? d / data.progress_f - d : 0;
+    double est_fil = 0;
+    if (data.filament_total > 0 && data.filament_used > 0)
+        est_fil = d / (data.filament_used / data.filament_total) - d;
+    double est_slicer = (data.slicer_estimated_time > 0) ? (double)data.slicer_estimated_time - d : 0;
+
+    double left_sum = 0, eta_sum = 0;
+    int left_n = 0, eta_n = 0;
+    if (d > 0 && est_file > 0) { left_sum += est_file; left_n++; eta_sum += est_file; eta_n++; }
+    if (d > 0 && est_fil > 0) { left_sum += est_fil; left_n++; eta_sum += est_fil; eta_n++; }
+    if (est_slicer > 0) { eta_sum += est_slicer; eta_n++; }
+    // early in a print only the slicer estimate exists; use it for both
+    if (left_n == 0 && est_slicer > 0) { left_sum = est_slicer; left_n = 1; }
+    if (left_n == 0) return false;
+
+    // tiny early progress gives huge extrapolations; cap at 99 h
+    const double cap_s = 99.0 * 3600;
+    double left = left_sum / left_n;
+    *left_s = (uint32_t)(left > cap_s ? cap_s : left);
+    double eta = eta_n ? eta_sum / eta_n : 0;
+    *finish_s = (uint32_t)(eta > cap_s ? cap_s : eta);
+    return true;
+}

@@ -92,6 +92,15 @@ class MOONRAKER {
 
 extern MOONRAKER moonraker;
 
+// Mainsail-style time estimates, shared by the screen and /api/status:
+//   file     = print_duration / progress - print_duration (file-relative progress)
+//   filament = print_duration / (filament_used / filament_total) - print_duration
+//   slicer   = estimated_time - print_duration
+// Methods giving <= 0 are dropped. left_s = mean(file, filament), or the
+// slicer value early in a print; finish_s = mean(file, filament, slicer),
+// 0 if none. Both capped at 99 h. Returns false when nothing is known yet.
+bool moonraker_eta(const moonraker_data_t & d, uint32_t * left_s, uint32_t * finish_s);
+
 // percent-encode a file path for a Moonraker query string (keeps '/')
 String url_encode_path(const String & s);
 

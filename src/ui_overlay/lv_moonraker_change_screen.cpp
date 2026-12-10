@@ -269,13 +269,9 @@ void lv_loop_moonraker_change_screen_value(void) {
             lv_label_set_text(ui_label_printing_layer, layer_buffer);
         }
     }
-    // Time left and finish clock, computed like Mainsail's defaults:
-    //   file     = print_duration / progress - print_duration (file-relative progress)
-    //   filament = print_duration / (filament_used / filament_total) - print_duration
-    //   slicer   = estimated_time - print_duration
-    // Methods giving <= 0 are dropped. "left" = mean(file, filament),
-    // "Done HH:MM" = now + mean(file, filament, slicer). The clock needs NTP
-    // (configTzTime(), wifi_setup.cpp); without a sync only "left" is shown.
+    // Time left and finish clock (moonraker_eta(): Mainsail's method). The
+    // clock needs NTP (configTzTime(), wifi_setup.cpp); without a sync only
+    // "left" is shown.
     static float eta_progress = -1;
     static uint32_t eta_duration = 0xFFFFFFFF;
     static uint32_t eta_refresh_ms = 0;
@@ -285,30 +281,12 @@ void lv_loop_moonraker_change_screen_value(void) {
         eta_refresh_ms = millis();
         eta_progress = moonraker.data.progress_f;
         eta_duration = moonraker.data.print_duration;
-        double d = eta_duration;
-        double est_file = (eta_progress > 0) ? d / eta_progress - d : 0;
-        double est_fil = 0;
-        if (moonraker.data.filament_total > 0 && moonraker.data.filament_used > 0)
-            est_fil = d / (moonraker.data.filament_used / moonraker.data.filament_total) - d;
-        double est_slicer = (moonraker.data.slicer_estimated_time > 0) ? (double)moonraker.data.slicer_estimated_time - d : 0;
-
-        double left_sum = 0, eta_sum = 0;
-        int left_n = 0, eta_n = 0;
-        if (d > 0 && est_file > 0) { left_sum += est_file; left_n++; eta_sum += est_file; eta_n++; }
-        if (d > 0 && est_fil > 0) { left_sum += est_fil; left_n++; eta_sum += est_fil; eta_n++; }
-        if (est_slicer > 0) { eta_sum += est_slicer; eta_n++; }
-        // early in a print only the slicer estimate exists; use it for both
-        if (left_n == 0 && est_slicer > 0) { left_sum = est_slicer; left_n = 1; }
-
-        if (left_n == 0) {
+        uint32_t remaining_s, finish_s;
+        if (!moonraker_eta(moonraker.data, &remaining_s, &finish_s)) {
             lv_label_set_text(ui_label_printing_eta, "");
             lv_label_set_text(ui_label_printing_finish, "");
         } else {
             char eta_buffer[20], finish_buffer[16];
-            // tiny early progress gives huge extrapolations; cap at 99 h
-            const double cap_s = 99.0 * 3600;
-            double left_s = left_sum / left_n;
-            uint32_t remaining_s = (uint32_t)(left_s > cap_s ? cap_s : left_s);
             uint32_t eta_h = remaining_s / 3600;
             uint32_t eta_m = (remaining_s % 3600) / 60;
             snprintf(eta_buffer, sizeof(eta_buffer), "%luh %02lum left", (unsigned long)eta_h, (unsigned long)eta_m);
@@ -316,9 +294,8 @@ void lv_loop_moonraker_change_screen_value(void) {
 
             time_t now;
             time(&now);
-            if (eta_n > 0 && now > 1700000000) { // clock set by NTP
-                double eta_s = eta_sum / eta_n;
-                time_t finish = now + (time_t)(eta_s > cap_s ? cap_s : eta_s);
+            if (finish_s > 0 && now > 1700000000) { // clock set by NTP
+                time_t finish = now + (time_t)finish_s;
                 struct tm finish_tm;
                 localtime_r(&finish, &finish_tm);
                 snprintf(finish_buffer, sizeof(finish_buffer), "Done %02d:%02d", finish_tm.tm_hour, finish_tm.tm_min);

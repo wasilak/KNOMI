@@ -78,6 +78,24 @@ static bool ota_auth_check(AsyncWebServerRequest *request) {
     return web_auth_ok(request);
 }
 
+// Short result pages after a form POST, in the same style as the main page.
+// `text` is HTML; escape any user value before putting it in.
+static void send_message(AsyncWebServerRequest *request, const String & text, int reload_s) {
+    String html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
+    if (reload_s > 0) html += "<meta http-equiv=\"refresh\" content=\"" + String(reload_s) + ";url=/\">";
+    html += "<title>KNOMI</title><style>"
+        "body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;"
+        "color:#ece8f6;background:#0e0a18 radial-gradient(60rem 30rem at 10% -10%,rgba(124,58,237,.3),transparent 60%)}"
+        ".box{max-width:420px;margin:20px;padding:24px;border-radius:16px;background:#211938;border:1px solid #31264f;line-height:1.5}"
+        "a{display:inline-block;margin-top:14px;padding:10px 18px;border-radius:10px;color:#fff;text-decoration:none;"
+        "background:linear-gradient(135deg,#7c3aed,#c026d3)}"
+        "</style></head><body><div class=\"box\">";
+    html += text;
+    html += "<br><a href=\"/\">Back to KNOMI</a></div></body></html>";
+    request->send(200, "text/html", html);
+}
+
 // This function will populate variables on the main html index page.
 // Variables include WiFi SSIDs/RSSIs and the current mode.
 String knomi_html_processor(const String& var){
@@ -408,28 +426,23 @@ void webserver_setup(void) {
         if (post_require & WEB_POST_WIFI_CONFIG_STA) {
             String sta_ssid = html_escape(knomi_config.sta_ssid);
             // password intentionally not echoed back in the response
-            request->send(200, "text/html", "SSID: " + sta_ssid + \
-                    "<br>The BTT KNOMI will now attempt to connect to the specified network.<br>If it fails after 15s then this access point will be re-launched and you can connect to it to try again. <br><a href=\"/\">Return to Home Page</a>");
+            send_message(request, "SSID: " + sta_ssid +
+                    "<br>KNOMI is now connecting to this network. If that fails within 15 s, its own access point comes back so you can try again.", 0);
         } else if (post_require & WEB_POST_LOCAL_HOSTNAME){
-            request->send(200, "text/html", "The hostname needs to be restarted before it takes effect.<br>Please return to the home page and manually restart. <br><a href=\"/\">Return to Home Page</a>");
+            send_message(request, "Saved. The new hostname takes effect after a restart.", 0);
         } else if (post_require & WEB_POST_RESTART){
-            request->send(200, "text/html", "KNOMI is restarting, please wait for the restart to complete and re-establish the connection. <br><a href=\"/\">Return to Home Page</a>");
+            send_message(request, "KNOMI is restarting. This page reloads in 15 s.", 15);
         } else if (post_require & WEB_POST_WIFI_REFRESH) {
             // the scan runs on the wifi task; answer now and let the page
             // reload once it is done (holding the request pointer until
             // then crashed if the browser had gone away)
-            request->send(200, "text/html",
-                    "<html><head><meta http-equiv=\"refresh\" content=\"5;url=/\" /></head><body>"
-                    "Scanning for networks...</body></html>");
+            send_message(request, "Scanning for networks...", 5);
         } else if (post_require & (WEB_POST_MOONRAKER | WEB_POST_SCREENSAVER | WEB_POST_WEB_PASSWORD | WEB_POST_TIMEZONE | LOCAL_POST_LV_THEME_COLOR)) {
             // unlike WiFi/hostname changes, these are read straight out of
             // knomi_config on every poll/request - no restart needed, so say
             // so explicitly instead of leaving it unclear whether Submit did
             // anything (this used to just silently redisplay the page).
-            request->send(200, "text/html",
-                    "<html><head><meta http-equiv=\"refresh\" content=\"1.5;url=/\" /></head><body>"
-                    "Saved - this takes effect immediately, no restart needed."
-                    "<br><a href=\"/\">Return to Home Page</a></body></html>");
+            send_message(request, "Saved. This takes effect immediately, no restart needed.", 2);
         } else {
             request->send(200, "text/html", index_html, knomi_html_processor);
         }
@@ -461,6 +474,11 @@ void webserver_setup(void) {
         doc["layer"] = d.current_layer;
         doc["layers"] = d.total_layer;
         doc["duration"] = d.print_duration;
+        uint32_t left_s, finish_s;
+        if (d.printing && moonraker_eta(d, &left_s, &finish_s)) {
+            doc["left"] = left_s;
+            doc["finish_in"] = finish_s;
+        }
         doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
         doc["uptime"] = (uint32_t)(millis() / 1000);
         doc["heap_kb"] = ESP.getFreeHeap() / 1024;

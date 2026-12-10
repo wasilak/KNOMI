@@ -88,6 +88,7 @@ main { max-width: 920px; margin: 0 auto; padding: 0 14px 40px; display: grid; ga
 .progress .row { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; gap: 10px; }
 .progress .row b { color: var(--text); }
 .progress .bar { height: 10px; border-radius: 5px; }
+.progress .eta { margin-top: 8px; color: var(--accent); font-weight: 600; }
 #st-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input[type=text], input[type=password], select {
   width: 100%;
@@ -211,6 +212,7 @@ footer { text-align: center; color: #5d5378; font-size: .75rem; padding-bottom: 
     <div class="progress" id="st-progress" hidden>
       <div class="row"><span id="st-file"></span><b id="st-pct">0%</b></div>
       <div class="bar"><i id="st-pct-b"></i></div>
+      <div class="row eta"><span id="st-left"></span><span id="st-done"></span></div>
     </div>
   </section>
 
@@ -487,6 +489,9 @@ function poll() {
       el("st-file").textContent = d.file;
       el("st-pct").textContent = d.progress + "%";
       el("st-pct-b").style.width = d.progress + "%";
+      el("st-left").textContent = d.left ? hms(d.left) + " left" : "";
+      el("st-done").textContent = d.finish_in ? "Done " +
+        new Date(Date.now() + d.finish_in * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
       el("st-rssi").textContent = d.rssi ? d.rssi + " dBm" : "--";
       el("st-up").textContent = hms(d.uptime);
       el("st-heap").textContent = d.heap_kb + " KB free";
