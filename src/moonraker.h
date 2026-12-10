@@ -2,6 +2,9 @@
 #define MOONRAKER_H
 
 #include <WString.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
@@ -82,15 +85,17 @@ class MOONRAKER {
         // printed at their own height (979 vs 646 on a real print)
         int16_t z_total_layer;
         uint32_t last_metadata_try_ms;
+        // keep-alive connection for the status poll (moonraker_task only)
+        HTTPClient poll_http;
+        WiFiClient poll_conn;
+        String poll_host;       // ip:port poll_conn is connected to
         int last_code;          // HTTP code of the last status-poll request (<= 0: transport error)
         uint8_t fail_count;
         volatile bool reset_requested;
         String request(const char * type, String path, bool show_errors, bool track_connection);
         void clear_work(void);
-        void get_printer_ready(void);
-        void get_printer_info(void);
-        void get_progress(void);
-        void get_knomi_status(void);
+        void get_status(void);
+        void update_progress(JsonObject status);
         bool get_file_metadata(const String & filename);
 };
 

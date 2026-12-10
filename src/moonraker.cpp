@@ -61,10 +61,24 @@ String MOONRAKER::request(const char * type, String path, bool show_errors, bool
     String port = knomi_config.printers[knomi_config.active_printer].port;
     String url = "http://" + ip + ":" + port + path;
     String response = "";
-    HTTPClient client;
+    // status polls (moonraker_task only) keep one keep-alive connection
+    // instead of a new TCP connection per request; POSTs and the settings
+    // roller run in other tasks and use their own
+    HTTPClient local_client;
+    HTTPClient & client = track_connection ? poll_http : local_client;
     // replace all " " space to "%20" for http (gcode scripts in POST paths)
     url.replace(" ", "%20");
-    client.begin(url);
+    if (track_connection) {
+        String host = ip + ":" + port;
+        if (host != poll_host) { // printer switched: never reuse the old socket
+            poll_conn.stop();
+            poll_host = host;
+        }
+        client.setReuse(true);
+        client.begin(poll_conn, url);
+    } else {
+        client.begin(url);
+    }
     bool is_get = (strcmp(type, "GET") == 0);
     client.setConnectTimeout(3000);
     client.setTimeout(is_get ? MOONRAKER_GET_TIMEOUT_MS : MOONRAKER_POST_TIMEOUT_MS);
@@ -101,8 +115,9 @@ String MOONRAKER::request(const char * type, String path, bool show_errors, bool
             unconnected = true;
         }
         Serial.printf("moonraker http %s error %d.\r\n", type, code);
+        if (track_connection) poll_conn.stop(); // reconnect on the next poll
     }
-    client.end(); //Free the resources
+    client.end(); //Free the resources (keeps poll_conn open for reuse)
 
 #ifdef MOONRAKER_DEBUG
     Serial.printf("\r\n\r\n %s code:%d************ %s *******************\r\n\r\n", type, code, url.c_str());
@@ -153,48 +168,65 @@ bool MOONRAKER::post_gcode_to_queue(String gcode) {
     return post_to_queue(path);
 }
 
-void MOONRAKER::get_printer_ready(void) {
-    String webhooks = request("GET", "/printer/objects/query?webhooks", true, true);
-    // a failed request says nothing about Klipper's state: keep the last
-    // value, the fail counter decides when the printer counts as gone
-    if (last_code <= 0) return;
-    if (!webhooks.isEmpty()) {
-        JsonDocument json_parse;
-        DeserializationError json_err = deserializeJson(json_parse, webhooks);
-        if (json_err) {
-            Serial.printf("moonraker: get_printer_ready parse error: %s\r\n", json_err.c_str());
-            return;
-        }
-        String state = json_parse["result"]["status"]["webhooks"]["state"].as<String>();
-        unready = (state == "ready") ? false : true;
-    } else {
-        unready = true;
-        Serial.println("Empty: moonraker: get_printer_ready");
+// Klipper heater object for the OctoPrint-style tool name in the config:
+// tool0 -> extruder, toolN -> extruderN, anything else is used as given
+static String tool_object(const char * tool) {
+    if (strncmp(tool, "tool", 4) == 0) {
+        int n = atoi(tool + 4);
+        return n > 0 ? "extruder" + String(n) : String("extruder");
     }
+    return String(tool);
 }
 
-void MOONRAKER::get_printer_info(void) {
-    String printer_info = request("GET", "/api/printer", true, true);
-    if (printer_info.isEmpty()) {
-        Serial.println("Empty: moonraker: get_printer_info");
+// One objects query per poll: Klipper state, _KNOMI_STATUS flags, print
+// state, temperatures and progress come from the same snapshot. Objects the
+// printer lacks (no knomi.cfg macro) come back as {}, so their flags read
+// false. Same mapping as Moonraker's /api/printer (octoprint_compat), which
+// is no longer needed: printing = printing or paused, pause = paused.
+void MOONRAKER::get_status(void) {
+    String path = "/printer/objects/query?webhooks=state"
+        "&gcode_macro _KNOMI_STATUS"
+        "&print_stats=state,filename,print_duration,filament_used,info"
+        "&virtual_sdcard=progress,file_position"
+        "&toolhead=position"
+        "&heater_bed=temperature,target"
+        "&" + tool_object(knomi_config.printers[knomi_config.active_printer].tool) + "=temperature,target";
+    String body = request("GET", path, false, true);
+    // a failed request says nothing about Klipper's state: keep the last
+    // values, the fail counter decides when the printer counts as gone
+    if (last_code <= 0) return;
+    if (last_code != 200 || body.isEmpty()) {
+        unready = true; // Moonraker answers, Klippy is not connected
         return;
     }
     JsonDocument json_parse;
-    DeserializationError json_err = deserializeJson(json_parse, printer_info);
+    DeserializationError json_err = deserializeJson(json_parse, body);
     if (json_err) {
-        Serial.printf("moonraker: get_printer_info parse error: %s\r\n", json_err.c_str());
+        Serial.printf("moonraker: get_status parse error: %s\r\n", json_err.c_str());
         return;
     }
-    work.pause = json_parse["state"]["flags"]["pausing"].as<bool>(); // pausing
-    work.pause |= json_parse["state"]["flags"]["paused"].as<bool>(); // paused
-    work.printing = json_parse["state"]["flags"]["printing"].as<bool>(); // printing
-    work.printing |= json_parse["state"]["flags"]["cancelling"].as<bool>(); // cancelling
-    work.printing |= work.pause; // pause
-    work.bed_actual = int16_t(lround(json_parse["temperature"]["bed"]["actual"].as<double>()));
-    work.bed_target = int16_t(lround(json_parse["temperature"]["bed"]["target"].as<double>()));
-    const char * tool = knomi_config.printers[knomi_config.active_printer].tool;
-    work.nozzle_actual = int16_t(lround(json_parse["temperature"][tool]["actual"].as<double>()));
-    work.nozzle_target = int16_t(lround(json_parse["temperature"][tool]["target"].as<double>()));
+    JsonObject status = json_parse["result"]["status"];
+    unready = strcmp(status["webhooks"]["state"] | "", "ready") != 0;
+    if (unready) return;
+
+    JsonObject m = status["gcode_macro _KNOMI_STATUS"];
+    work.homing = m["homing"].as<bool>();
+    work.probing = m["probing"].as<bool>();
+    work.qgling = m["qgling"].as<bool>();
+    work.heating_nozzle = m["heating_nozzle"].as<bool>();
+    work.heating_bed = m["heating_bed"].as<bool>();
+
+    String state = status["print_stats"]["state"] | "";
+    work.pause = (state == "paused");
+    work.printing = (state == "printing") || work.pause;
+
+    work.bed_actual = int16_t(lround(status["heater_bed"]["temperature"].as<double>()));
+    work.bed_target = int16_t(lround(status["heater_bed"]["target"].as<double>()));
+    JsonObject tool = status[tool_object(knomi_config.printers[knomi_config.active_printer].tool)];
+    work.nozzle_actual = int16_t(lround(tool["temperature"].as<double>()));
+    work.nozzle_target = int16_t(lround(tool["target"].as<double>()));
+
+    if (work.printing) update_progress(status);
 }
 
 // only return gcode file name except path
@@ -210,26 +242,8 @@ const char * path_only_gcode(const char * path)
     return path;
 }
 
-void MOONRAKER::get_progress(void) {
-    // print_stats.info.current_layer/total_layer only exist if the slicer
-    // calls SET_PRINT_STATS_INFO; toolhead=position is the fallback for
-    // deriving the layer from Z. Attribute lists keep the response small.
-    String display_status = request("GET",
-        "/printer/objects/query?virtual_sdcard=progress,file_position"
-        "&print_stats=filename,print_duration,filament_used,info"
-        "&toolhead=position", true, true);
-    if (display_status.isEmpty()) {
-        Serial.println("Empty: moonraker: get_progress");
-        return;
-    }
-    JsonDocument json_parse;
-    DeserializationError json_err = deserializeJson(json_parse, display_status);
-    if (json_err) {
-        Serial.printf("moonraker: get_progress parse error: %s\r\n", json_err.c_str());
-        return;
-    }
-    JsonObject status = json_parse["result"]["status"];
-
+// progress, layers and file metadata from the status poll's snapshot
+void MOONRAKER::update_progress(JsonObject status) {
     String filename = status["print_stats"]["filename"] | "";
     if (filename != print_filename) {
         // a different print: nothing from the old file's metadata applies
@@ -335,28 +349,6 @@ bool MOONRAKER::get_file_metadata(const String & filename) {
     return true;
 }
 
-void MOONRAKER::get_knomi_status(void) {
-    // not every printer has knomi.cfg's _KNOMI_STATUS macro; Moonraker 400s
-    // for those, which must not show an error popup on every poll
-    String knomi_status = request("GET", "/printer/objects/query?gcode_macro%20_KNOMI_STATUS", false, true);
-    if (knomi_status.isEmpty()) {
-        Serial.println("Empty: moonraker: get_knomi_status");
-        return;
-    }
-    JsonDocument json_parse;
-    DeserializationError json_err = deserializeJson(json_parse, knomi_status);
-    if (json_err) {
-        Serial.printf("moonraker: get_knomi_status parse error: %s\r\n", json_err.c_str());
-        return;
-    }
-    JsonObject m = json_parse["result"]["status"]["gcode_macro _KNOMI_STATUS"];
-    work.homing = m["homing"].as<bool>();
-    work.probing = m["probing"].as<bool>();
-    work.qgling = m["qgling"].as<bool>();
-    work.heating_nozzle = m["heating_nozzle"].as<bool>();
-    work.heating_bed = m["heating_bed"].as<bool>();
-}
-
 void MOONRAKER::http_get_loop(void) {
     if (reset_requested) {
         xSemaphoreTake(data_lock, portMAX_DELAY);
@@ -368,18 +360,9 @@ void MOONRAKER::http_get_loop(void) {
         unready = false;
     }
 
-    get_printer_ready();
-    // printer unreachable: the other requests would only add timeouts and
-    // count the same outage several times
+    get_status();
     if (last_code > 0 && !unready && !unconnected) {
-        // get_knomi_status() must before get_printer_info()
-        // avoid homing, qgling, etc action flag = 1
-        // but printing flag has not refresh
-        get_knomi_status();
-        get_printer_info();
-        if (work.printing) {
-            get_progress();
-        } else if (!print_filename.isEmpty()) {
+        if (!work.printing && !print_filename.isEmpty()) {
             // print over: drop its file data so the next one starts clean
             moonraker_data_t keep = work;
             clear_work();
