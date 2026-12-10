@@ -494,6 +494,7 @@ void webserver_setup(void) {
         doc["lvgl_stage"] = (const char *)lvgl_stage;
         doc["last_freeze"] = lvgl_last_freeze();
         doc["reset_reason"] = (int)esp_reset_reason();
+        doc["usj_conf0"] = usj_conf0_at_boot;
         String json;
         serializeJson(doc, json);
         AsyncWebServerResponse *response = request->beginResponse(200, "application/json", json);

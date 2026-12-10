@@ -1,6 +1,7 @@
 #include "lvgl_hal.h"
 #include "pinout.h"
 #include "knomi.h"
+#include "soc/usb_serial_jtag_reg.h"
 
 LGFX_Knomi tft_gc9a01;
 #ifdef CST816S_SUPPORT
@@ -105,6 +106,7 @@ void tft_fps_test(void) {
 }
 
 lv_indev_t * ts_cst816s_indev;
+uint32_t usj_conf0_at_boot;
 void lvgl_hal_init(void) {
 #ifdef CST816S_SUPPORT
     // touch screen
@@ -120,8 +122,12 @@ void lvgl_hal_init(void) {
 
     // display
     lvgl_stage = "init_tft_spi";
-    // hardware reset as TFT_eSPI did it: after power-on the GC9A01 ignores
-    // commands sent sooner than ~120 ms after reset
+    // DC/CS are GPIO19/20 = USB D-/D+. After power-on the USB-Serial-JTAG PHY
+    // owns these pads (USB_PAD_ENABLE=1, D+ pull-up). gpio_config() releases
+    // them (TFT_eSPI went through it), LovyanGFX's direct IO_MUX write does not.
+    usj_conf0_at_boot = REG_READ(USB_SERIAL_JTAG_CONF0_REG);
+    CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+    // hardware reset with TFT_eSPI's timing (kept from the old driver)
     pinMode(GC9A01_RST_PIN, OUTPUT);
     digitalWrite(GC9A01_RST_PIN, HIGH);
     delay(5);

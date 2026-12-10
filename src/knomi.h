@@ -86,6 +86,7 @@ void knomi_factory_reset(void);
 // device when the loop stops and keeps the step across the restart
 extern volatile const char * lvgl_stage;
 extern volatile uint32_t lvgl_heartbeat_ms;
+extern uint32_t usj_conf0_at_boot; // USB_SERIAL_JTAG_CONF0 before the display init (bit 14 = USB pad enable)
 const char * lvgl_last_freeze(void); // step of the freeze behind the last restart, "" if none
 
 typedef enum {
