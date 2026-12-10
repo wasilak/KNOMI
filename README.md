@@ -199,9 +199,6 @@ the previous call.
 
 ## Known limitations
 
-- Only one person has tested this fork, on a single Voron 2.4 with KNOMI 2.
-- Two features have not been checked on a live print yet: the M73
-  percentage and the "Printer busy" popup.
 - `/api/screenshot` uses one shared buffer. Two downloads at the same time
   can mix frames.
 - OTA updates only the app. The bootloader stays from the stock firmware.
