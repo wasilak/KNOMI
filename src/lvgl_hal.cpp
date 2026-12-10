@@ -106,6 +106,7 @@ lv_indev_t * ts_cst816s_indev;
 void lvgl_hal_init(void) {
 #ifdef CST816S_SUPPORT
     // touch screen
+    lvgl_stage = "init_touch_i2c";
     ts_cst816s.begin();
     ts_cst816s.setReportRate(2); // 20ms
     ts_cst816s.setReportMode(0x60); // touch + gesture generated interrupt
@@ -116,6 +117,7 @@ void lvgl_hal_init(void) {
 #endif
 
     // display
+    lvgl_stage = "init_tft_spi";
     tft_gc9a01.begin();
     tft_gc9a01.invertDisplay(1);
     // tft_gc9a01.setRotation(2);
@@ -130,6 +132,7 @@ void lvgl_hal_init(void) {
     // must static
     static lv_disp_draw_buf_t draw_buf;
     static lv_color_t *color_buf = (lv_color_t *)LV_MEM_CUSTOM_ALLOC(TFT_WIDTH * TFT_HEIGHT * sizeof(lv_color_t));
+    lvgl_stage = "init_lvgl";
     lv_init();
     lv_disp_draw_buf_init(&draw_buf, color_buf, NULL, TFT_WIDTH * TFT_HEIGHT);
 

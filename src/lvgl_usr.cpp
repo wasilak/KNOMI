@@ -9,7 +9,7 @@
 #include "knomi.h"
 
 volatile const char * lvgl_stage = "init";
-volatile uint32_t lvgl_heartbeat_ms = 0; // 0 until the loop runs
+volatile uint32_t lvgl_heartbeat_ms = 0; // 0 until the task starts
 
 
 /****************** lvgl ui call function ******************/
@@ -49,9 +49,14 @@ void lv_popup_warning(const char * warning, bool clickable);
 void lv_popup_remove(lv_event_t * e) ;
 // lvgl ui
 void lvgl_ui_task(void * parameter) {
+    // the guard watches the init too: a hang here leaves the screen dark
+    lvgl_heartbeat_ms = millis();
+    lvgl_stage = "init_button";
     lv_btn_init();
     lvgl_hal_init();
+    lvgl_stage = "init_ui";
     ui_init();
+    lvgl_stage = "init_ui_extra";
 
     lv_obj_t * label = lv_label_create(ui_ScreenTestImg);
     lv_obj_set_size(label, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
