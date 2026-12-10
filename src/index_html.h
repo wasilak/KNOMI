@@ -1,645 +1,500 @@
+// '$' is the template placeholder character (TEMPLATE_PLACEHOLDER): do not
+// use it anywhere in this page except around placeholder names.
 const char index_html[] PROGMEM = R"rawliteral(<!DOCTYPE html>
-<html style="font-family: Arial, Helvetica, sans-serif;
-display: inline-block;
-text-align: center;">
+<html lang="en">
 <head>
-  <title>BTT KNOMI SETTINGS MANAGER</title>
-  <link rel='shortcut icon' type='image/x-icon' href='/favicon.ico' />
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    h1 {
-      font-size: 1.8rem;
-      color: white;
-    }
-    h2 {
-      font-size: 0.8rem;
-      color: white;
-    }
-    p {
-      font-size: 1.4rem;
-    }
-    .topnav {
-      overflow: hidden;
-      background-color: #C02E2F;
-    }
-    body {
-      margin: 0;
-    }
-    .content {
-      padding: 5%;
-    }
-    .card-grid {
-      max-width: 800px;
-      margin: 0 auto;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      display: block;
-    }
-    .card {
-      background-color: white;
-      box-shadow: 2px 2px 12px 1px rgba(140,140,140,.5);
-      padding: 15px 15px;
-      border: 1px solid lightgrey;
-      flex: 1;
-      min-height: 100px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      flex-direction: column;
-    }
-    .card-title {
-      font-size: 1.2rem;
-      font-weight: bold;
-      color: #034078
-    }
-    input[id="sys-btn"] {
-      border: none;
-      color: #FEFCFB;
-      padding: 15px 15px;
-      text-align: center;
-      text-decoration: none;
-      display: inline-block;
-      font-size: 16px;
-      width: 230px;
-      height: 45;
-      margin-right: 0px;
-      margin-bottom: 0px;
-      border-radius: 5px;
-      transition-duration: 0.4s;
-    }
-    input[id="submit-btn"] {
-      border: none;
-      color: #FEFCFB;
-      background-color: #C02E2F;
-      padding: 10px 10px;
-      text-align: center;
-      text-decoration: none;
-      display: inline-block;
-      font-size: 16px;
-      width: 100px;
-      height: 45;
-      margin-left: 20px;
-      margin-right: 0px;
-      margin-bottom: 0px;
-      border-radius: 5px;
-      transition-duration: 0.4s;
-    }
-    input[type=submit]:active {
-      opacity: 0.8;
-    }
-    p {
-      display: flex;
-      flex-flow: column;
-      height: 100%;
-      width: 100%;
-    }
-    input[type=text], input[type=password], select {
-      width: 100%;
-      padding: 12px 12px;
-      border: 1px solid #ccc;
-      margin-right: 0px;
-      margin-left: 0px;
-      border-radius: 5px;
-      box-sizing: border-box;
-      display: table-cell;
-    }
-    label {
-      font-size: 1.2rem;
-      text-align: center;
-      padding: 10px;
-      display: flex;
-    }
-    .value{
-      font-size: 1.2rem;
-      color: #1282A2;
-    }
-    .refresh-btn{
-      max-width: 800px;
-      margin: 0 auto;
-      position: relative;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      width: 100%;
-      border: none;
-      color: #FEFCFB;
-      background-color: #C02E2F;
-      text-align: center;
-      text-decoration: none;
-      font-size: 16px;
-      border-radius: 5px;
-      transition-duration: 0.4s;
-    };
-    .state {
-      font-size: 1.2rem;
-      color: #1282A2;
-    }
-    .table-container {
-        height: 13em;
-        box-shadow: 2px 2px 12px 1px rgba(140,140,140,.5);
-        max-width: 800px;
-        margin: 0 auto;
-        position: relative;
-    }
-    table {
-        display: flex;
-        flex-flow: column;
-        height: 100%;
-        width: 100%;
-        padding: 5px;
-    }
-    table thead {
-        /* head takes the height it requires,
-        and it's not scaled when table is resized */
-        flex: 0 0 auto;
-        width: calc(100% - 0.9em);
-    }
-    table tbody {
-        /* body takes all the remaining available space */
-        flex: 1 1 auto;
-        display: block;
-        overflow-y: scroll;
-    }
-    table tbody tr {
-        width: 100%;
-    }
-    table thead,
-    table tbody tr {
-        display: table;
-        table-layout: fixed;
-    }
-    table {
-        border: 1px solid lightgrey;
-    }
-    table td, table th {
-        padding: 0.3em;
-        text-align: center;
-    }
-    table th {
-        background-color: #C02E2F;
-        color: white;
-    }
-    tr:nth-child(even) {background-color: #f2f2f2;}
-    .modal {
-      display: none;
-      position: fixed;
-      z-index: 8;
-      left: 0;
-      top: 0;
-      width: 100%;
-      height: 100%;
-      overflow: auto;
-      background-color: rgb(0, 0, 0);
-      background-color: rgba(0, 0, 0, 0.4);
-    }
-    .modal-content {
-      margin: 300px auto;
-      border: 0px solid #999;
-      width: 60%;
-    }
-    h2,
-    p {
-      margin: 0 0 20px;
-      font-weight: 400;
-      color: #999;
-    }
-    span {
-      color: #666;
-      display: block;
-      padding: 0 0 5px;
-      white-space: nowrap;
-    }
-    .modal_form {
-      padding: 25px;
-      margin: 25px;
-      box-shadow: 0 2px 5px #f5f5f5;
-      background: #eee;
-    }
-    input,
-    textarea {
-      width: 90%;
-      padding: 10px;
-      border: 1px solid #1c87c9;
-      outline: none;
-    }
-    .contact-form button {
-      width: 100%;
-      padding: 10px;
-      border: none;
-      background: #C02E2F;
-      font-size: 16px;
-      font-weight: 400;
-      color: #fff;
-    }
-    button:active {
-      opacity: 0.8;
-    }
-    .close {
-      color: #aaa;
-      float: right;
-      font-size: 28px;
-      font-weight: bold;
-    }
-    .close:hover,
-    .close:focus {
-      color: black;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .ant-form-item-row{
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin: 20px 0;
-    }
-    body {
-        padding: 0;
-        margin: 0;
-    }
-
-    .btn_confirm {
-        background-color: Blue;
-        color: #fff;
-        padding: 5px 10px;
-        border: 1px solid blue;
-        border-radius: 5px;
-        margin-right: 10px;
-        cursor: pointer;
-    }
-
-    .btn_cancel {
-        background-color: #fff;
-        padding: 5px 10px;
-        border: 1px solid #000;
-        border-radius: 5px;
-        margin-right: 10px;
-        cursor: pointer;
-    }
-
-    .form_item span {
-        display: inline-block;
-        width: 100px;
-    }
-
-    .form_item input{
-        width: 200px;
-        height: 25px;
-        line-height: 25px;
-        outline: none;
-        border-radius: 5px;
-    }
-
-    .form_item {
-        margin-bottom: 10px;
-    }
-
-    .form_item:last-child {
-        margin-bottom: 0;
-    }
-
-    .overlap {
-        background: #000;
-        opacity: 0.6;
-        width: 100%;
-        height: 100%;
-        display: none;
-        position: absolute;
-    }
-
-    #popup_id {
-        position: fixed;
-        left: 0px;
-        top: 0px;
-        width: 100%;
-        height: 100%;
-        font-size: 16px;
-        background-color: rgba(0, 0, 0, 0.5);
-        filter: progid:DXImageTransform.Microsoft.gradient(startColorstr=#7f000000,endColorstr=#7f000000);
-        display: none;
-    }
-    .popup {
-        background-color: #ffffff;
-        max-width: 400px;
-        min-width: 200px;
-        height: auto;
-        border-radius: 5px;
-        margin: 100px auto;
-        text-align: center;
-    }
-    .popup_title {
-        height: 60px;
-        line-height: 60px;
-        border-bottom: solid 1px #cccccc;
-    }
-    .popup_content {
-        height: auto;
-        line-height: 25px;
-        padding: 15px 10px;
-        text-align: left;
-        color: #000000;
-    }
-    .popup_btn {
-        padding-bottom: 10px;
-    }
-    .popup_btn button {
-        color: #778899;
-        width: 40%;
-        height: 40px;
-        cursor: pointer;
-        border: solid 1px #cccccc;
-        border-radius: 5px;
-        margin: 5px 10px;
-        color: #ffffff;
-        background-color: #C02E2F;
-    }
+<meta charset="utf-8">
+<title>KNOMI</title>
+<link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1030">
+<style>
+:root {
+  --bg: #0e0a18;
+  --card: #18122a;
+  --card2: #211938;
+  --line: #31264f;
+  --text: #ece8f6;
+  --muted: #9d93b8;
+  --accent: #a78bfa;
+  --accent2: #d946ef;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --grad: linear-gradient(135deg, #7c3aed 0%, #c026d3 100%);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  background-image:
+    radial-gradient(60rem 30rem at 10% -10%, rgba(124,58,237,.28), transparent 60%),
+    radial-gradient(50rem 30rem at 110% 10%, rgba(192,38,211,.18), transparent 60%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+header { padding: 22px 20px 18px; text-align: center; }
+header h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  letter-spacing: .18em;
+  font-weight: 800;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+header .sub { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+main { max-width: 920px; margin: 0 auto; padding: 0 14px 40px; display: grid; gap: 16px; }
+.card {
+  background: linear-gradient(180deg, var(--card2), var(--card));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+.card h2 {
+  margin: 0 0 14px;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.hint { color: var(--muted); font-size: .8rem; margin: 6px 0 0; }
+.status-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.printer-name { font-size: 1.3rem; font-weight: 700; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px;
+  font-size: .8rem; font-weight: 600;
+  background: #2a2140; color: var(--muted);
+}
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill.ok { color: var(--ok); }
+.pill.run { color: var(--accent2); }
+.pill.warn { color: var(--warn); }
+.pill.bad { color: var(--bad); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+.tile { background: rgba(0,0,0,.22); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.tile .k { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; }
+.tile .v { font-size: 1.5rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: .85rem; color: var(--muted); font-weight: 500; }
+.bar { height: 6px; border-radius: 3px; background: #2a2140; margin-top: 8px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--grad); transition: width .6s; }
+.progress { margin-top: 14px; }
+.progress .row { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; gap: 10px; }
+.progress .row b { color: var(--text); }
+.progress .bar { height: 10px; border-radius: 5px; }
+#st-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input[type=text], input[type=password], select {
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--text);
+  background: #120d20;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: .95rem;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+input[type=text]:focus, input[type=password]:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(167,139,250,.25);
+}
+input::placeholder { color: #6b6187; }
+input[type=radio], input[type=checkbox] { accent-color: #a855f7; width: 20px; height: 20px; }
+input[type=color] { width: 56px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 2px; }
+.printer-row, .printer-cols {
+  display: grid;
+  grid-template-columns: 28px 1.1fr 1.6fr .7fr .8fr;
+  gap: 8px; align-items: center;
+}
+.printer-row { padding: 8px; border-radius: 12px; transition: background .2s; }
+.printer-row:has(input[type=radio]:checked) { background: rgba(167,139,250,.12); }
+.printer-cols { padding: 0 8px 4px; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
+@media (max-width: 640px) {
+  .printer-cols { display: none; }
+  .printer-row { grid-template-columns: 28px 1fr 1fr; }
+  .printer-row input[type=radio] { grid-row: span 2; }
+}
+.field { display: grid; grid-template-columns: 200px 1fr; gap: 6px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(49,38,79,.6); }
+.field:last-of-type { border-bottom: none; }
+.field > span:first-child { color: var(--muted); font-size: .9rem; }
+.field .hint { grid-column: 2; margin: 0; }
+@media (max-width: 640px) {
+  .field { grid-template-columns: 1fr; }
+  .field .hint { grid-column: 1; }
+}
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; justify-content: flex-end; }
+.btn {
+  border: none; cursor: pointer;
+  padding: 11px 20px; border-radius: 10px;
+  font-size: .95rem; font-weight: 600;
+  color: #fff; background: var(--grad);
+  box-shadow: 0 6px 18px rgba(124,58,237,.35);
+  transition: transform .1s, filter .2s;
+  text-decoration: none; display: inline-block;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: translateY(1px); }
+.btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); box-shadow: none; }
+.btn.ghost:hover { border-color: var(--accent); }
+.btn.danger { background: linear-gradient(135deg, #be123c, #db2777); box-shadow: 0 6px 18px rgba(190,18,60,.3); }
+.table-wrap { max-height: 16em; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; background: #2a1f48; color: var(--accent); font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; padding: 10px; text-align: left; }
+td { padding: 10px; border-top: 1px solid var(--line); }
+tr.showpop { cursor: pointer; transition: background .15s; }
+tr.showpop:hover { background: rgba(167,139,250,.1); }
+tr.showpop td:last-child { color: var(--ok); font-weight: 600; }
+.info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: .9rem; margin: 0; }
+.info dt { color: var(--muted); }
+.info dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-all; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.modal, #popup_id {
+  display: none; position: fixed; inset: 0; z-index: 10;
+  background: rgba(8,5,16,.7);
+  backdrop-filter: blur(4px);
+  padding: 20px;
+}
+.dialog {
+  max-width: 420px; margin: 12vh auto 0;
+  background: var(--card2); border: 1px solid var(--line);
+  border-radius: 16px; padding: 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5);
+}
+.dialog h3 { margin: 0 0 12px; color: var(--accent); }
+.dialog .close { float: right; color: var(--muted); font-size: 26px; line-height: 20px; cursor: pointer; }
+.dialog .close:hover { color: var(--text); }
+.dialog form > * { margin-bottom: 10px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: .95rem; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; color: var(--accent); font-weight: 600; word-break: break-all; }
+footer { text-align: center; color: #5d5378; font-size: .75rem; padding-bottom: 24px; }
 </style>
-  <script>
-        var popup_clicked = false;
-        var popup_btn = false;
-        async function waitPopupBtn(){
-            await new Promise( (resolve) =>{
-                let timer = setInterval(() =>{
-                    if(popup_clicked){
-                        clearInterval(timer)
-                        resolve(true)
-                    }
-                },100)
-            })
-            var popup_id = document.getElementById("popup_id");
-            popup_id.style.display = "none";
-            return Promise.resolve(true)
-        }
-        async function showPopupKlipper(){
-            popup_clicked = false;
-            popup_btn = false;
-            var active = document.querySelector('input[name="active_printer"]:checked');
-            var idx = active ? active.value : "0";
-            var name = document.getElementById("printer" + idx + "_name").value;
-            var ip = document.getElementById("printer" + idx + "_ip").value;
-            var port = document.getElementById("printer" + idx + "_port").value;
-            var tool = document.getElementById("printer" + idx + "_tool").value;
-            document.getElementById("popup_title_id").innerHTML="Klipper Config";
-            document.getElementById("popup_content_id").innerHTML="<div>" + "Active printer: " + "<font color='#C02E2F'>" + (name || ("#" + idx)) + "</font><br>"
-                                                                + "Klipper IP: "+ "<font color='#C02E2F'>" + ip + "</font><br>"
-                                                                + "Klipper Port: " + "<font color='#C02E2F'>" + port + "</font><br>"
-                                                                + "Tool ID: " + "<font color='#C02E2F'>" + tool + "</font><br></div>";
-
-            var popup_id = document.getElementById("popup_id");
-            popup_id.style.display = "block";
-            await waitPopupBtn();
-            if (popup_btn) {
-                document.getElementById('klipper-form').submit();
-            }
-            return popup_btn;
-        }
-        async function showPopupKnomi(){
-            popup_clicked = false;
-            popup_btn = false;
-            var obj_mode = document.getElementById("mode");
-            var mode = obj_mode.options[obj_mode.selectedIndex].text;
-            var ssid = document.getElementById("ap-ssid").value;
-            var pwd = document.getElementById("ap-pwd").value;
-            var name = document.getElementById("hostname").value;
-            document.getElementById("popup_title_id").innerHTML="KNOMI Config";
-            document.getElementById("popup_content_id").innerHTML="<div>" + "WiFi mode: "+ "<font color='#C02E2F'>" + mode + "</font><br>"
-                                                                + "AP SSID: " + "<font color='#C02E2F'>" + ssid + "</font><br>"
-                                                                + "AP PWD: " + "<font color='#C02E2F'>" + pwd + "</font><br>"
-                                                                + "Hostname: " + "<font color='#C02E2F'>" + name + "</font><br></div>";
-
-            var popup_id = document.getElementById("popup_id");
-            popup_id.style.display = "block";
-            await waitPopupBtn();
-            if (popup_btn) {
-                document.getElementById('knomi-form').submit();
-            }
-            return popup_btn;
-        }
-        async function showPopupRestart(){
-            popup_clicked = false;
-            popup_btn = false;
-            document.getElementById("popup_title_id").innerHTML="Restart?";
-            document.getElementById("popup_content_id").innerHTML="KNOMI will disconnect the network connection and restart<br>Please reconnect after KNOMI restart."
-
-            var popup_id = document.getElementById("popup_id");
-            popup_id.style.display = "block";
-            await waitPopupBtn();
-            if (popup_btn) {
-                document.getElementById('restart-form').submit();
-            }
-            return popup_btn;
-        }
-        function popupConfirm(){
-            popup_clicked = true;
-            popup_btn = true;
-        }
-        function popupCancel(){
-            popup_clicked = true;
-            popup_btn = false;
-        }
-  </script>
 </head>
 <body>
-  <div class="topnav">
-    <h1>BTT KNOMI SETTINGS MANAGER ;)</h1>
-  </div>
-  <div class="content">
-    <div class="card-grid">
-      <div class="card">
-        <form id="klipper-form" name="klipper-form" action="/" method="POST">
-            <p style="font-size: 0.8rem; color: grey;">Select the radio button of the printer you want this screen connected to. Up to 4 printers can be saved here.</p>
-            <label class="ant-form-item-row">
-                <input type="radio" id="printer0_active" name="active_printer" value="0" $printer0_active$>
-                <input type="text" id="printer0_name" name="printer0_name" $printer0_name$ maxlength="15" placeholder="name">
-                <input type="text" id="printer0_ip" name="printer0_ip" $printer0_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
-                <input type="text" id="printer0_port" name="printer0_port" $printer0_port$ maxlength="5" placeholder="port">
-                <input type="text" id="printer0_tool" name="printer0_tool" $printer0_tool$ maxlength="6" placeholder="tool0">
-            </label>
-            <label class="ant-form-item-row">
-                <input type="radio" id="printer1_active" name="active_printer" value="1" $printer1_active$>
-                <input type="text" id="printer1_name" name="printer1_name" $printer1_name$ maxlength="15" placeholder="name">
-                <input type="text" id="printer1_ip" name="printer1_ip" $printer1_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
-                <input type="text" id="printer1_port" name="printer1_port" $printer1_port$ maxlength="5" placeholder="port">
-                <input type="text" id="printer1_tool" name="printer1_tool" $printer1_tool$ maxlength="6" placeholder="tool0">
-            </label>
-            <label class="ant-form-item-row">
-                <input type="radio" id="printer2_active" name="active_printer" value="2" $printer2_active$>
-                <input type="text" id="printer2_name" name="printer2_name" $printer2_name$ maxlength="15" placeholder="name">
-                <input type="text" id="printer2_ip" name="printer2_ip" $printer2_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
-                <input type="text" id="printer2_port" name="printer2_port" $printer2_port$ maxlength="5" placeholder="port">
-                <input type="text" id="printer2_tool" name="printer2_tool" $printer2_tool$ maxlength="6" placeholder="tool0">
-            </label>
-            <label class="ant-form-item-row">
-                <input type="radio" id="printer3_active" name="active_printer" value="3" $printer3_active$>
-                <input type="text" id="printer3_name" name="printer3_name" $printer3_name$ maxlength="15" placeholder="name">
-                <input type="text" id="printer3_ip" name="printer3_ip" $printer3_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
-                <input type="text" id="printer3_port" name="printer3_port" $printer3_port$ maxlength="5" placeholder="port">
-                <input type="text" id="printer3_tool" name="printer3_tool" $printer3_tool$ maxlength="6" placeholder="tool0">
-            </label>
-        </form>
-        <input type ="submit" id="submit-btn" value ="Submit" onclick="showPopupKlipper()">
+<header>
+  <h1>KNOMI</h1>
+  <div class="sub">Settings &amp; live status</div>
+</header>
+<main>
+
+  <section class="card" id="status">
+    <div class="status-head">
+      <div class="printer-name" id="st-name">&hellip;</div>
+      <span class="pill" id="st-state">connecting</span>
+    </div>
+    <div class="tiles">
+      <div class="tile">
+        <div class="k">Nozzle</div>
+        <div class="v"><span id="st-noz">--</span>&deg; <small id="st-noz-t"></small></div>
+        <div class="bar"><i id="st-noz-b"></i></div>
+      </div>
+      <div class="tile">
+        <div class="k">Bed</div>
+        <div class="v"><span id="st-bed">--</span>&deg; <small id="st-bed-t"></small></div>
+        <div class="bar"><i id="st-bed-b"></i></div>
+      </div>
+      <div class="tile">
+        <div class="k">Layer</div>
+        <div class="v" id="st-layer">--</div>
+      </div>
+      <div class="tile">
+        <div class="k">Print time</div>
+        <div class="v" id="st-time">--</div>
       </div>
     </div>
-    <div id="modalOne" class="modal">
-      <div class="modal-content">
-        <div class="contact-form">
-          <a class="close">&times;</a>
-          <form class="modal_form" action="/" method="POST">
-            <div>
-              <input readonly id ="ssid" class="fname" type="text" name="ssid" placeholder="ssid" />
-              <span></span>
-              <input class="fname" type="text" name="password" placeholder="password" />
-              <span></span>
-            </div>
-            <button type="submit" >Connect</button>
-          </form>
-        </div>
-      </div>
+    <div class="progress" id="st-progress" hidden>
+      <div class="row"><span id="st-file"></span><b id="st-pct">0%</b></div>
+      <div class="bar"><i id="st-pct-b"></i></div>
     </div>
-    <div class="table-container">
+  </section>
+
+  <section class="card">
+    <h2>Printers</h2>
+    <form id="klipper-form" name="klipper-form" action="/" method="POST">
+      <div class="printer-cols"><span></span><span>Name</span><span>Moonraker host</span><span>Port</span><span>Tool</span></div>
+      <label class="printer-row">
+        <input type="radio" id="printer0_active" name="active_printer" value="0" $printer0_active$>
+        <input type="text" id="printer0_name" name="printer0_name" $printer0_name$ maxlength="15" placeholder="name">
+        <input type="text" id="printer0_ip" name="printer0_ip" $printer0_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+        <input type="text" id="printer0_port" name="printer0_port" $printer0_port$ maxlength="5" placeholder="port">
+        <input type="text" id="printer0_tool" name="printer0_tool" $printer0_tool$ maxlength="6" placeholder="tool0">
+      </label>
+      <label class="printer-row">
+        <input type="radio" id="printer1_active" name="active_printer" value="1" $printer1_active$>
+        <input type="text" id="printer1_name" name="printer1_name" $printer1_name$ maxlength="15" placeholder="name">
+        <input type="text" id="printer1_ip" name="printer1_ip" $printer1_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+        <input type="text" id="printer1_port" name="printer1_port" $printer1_port$ maxlength="5" placeholder="port">
+        <input type="text" id="printer1_tool" name="printer1_tool" $printer1_tool$ maxlength="6" placeholder="tool0">
+      </label>
+      <label class="printer-row">
+        <input type="radio" id="printer2_active" name="active_printer" value="2" $printer2_active$>
+        <input type="text" id="printer2_name" name="printer2_name" $printer2_name$ maxlength="15" placeholder="name">
+        <input type="text" id="printer2_ip" name="printer2_ip" $printer2_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+        <input type="text" id="printer2_port" name="printer2_port" $printer2_port$ maxlength="5" placeholder="port">
+        <input type="text" id="printer2_tool" name="printer2_tool" $printer2_tool$ maxlength="6" placeholder="tool0">
+      </label>
+      <label class="printer-row">
+        <input type="radio" id="printer3_active" name="active_printer" value="3" $printer3_active$>
+        <input type="text" id="printer3_name" name="printer3_name" $printer3_name$ maxlength="15" placeholder="name">
+        <input type="text" id="printer3_ip" name="printer3_ip" $printer3_ip$ maxlength="64" placeholder="1.2.3.4 or printer.local">
+        <input type="text" id="printer3_port" name="printer3_port" $printer3_port$ maxlength="5" placeholder="port">
+        <input type="text" id="printer3_tool" name="printer3_tool" $printer3_tool$ maxlength="6" placeholder="tool0">
+      </label>
+    </form>
+    <p class="hint">Pick the printer this screen follows. Up to 4 printers can be saved.</p>
+    <div class="actions">
+      <button class="btn" type="button" onclick="showPopupKlipper()">Save printers</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Wi-Fi networks</h2>
+    <div class="table-wrap">
       <table>
-        <thead>
-          <tr>
-            <th>SSID</th>
-            <th>RSSI</th>
-            <th>STATUS</th>
-          </tr>
-        </thead>
+        <thead><tr><th>SSID</th><th>RSSI</th><th>Status</th></tr></thead>
         <tbody>
           $wifi_list$
         </tbody>
       </table>
     </div>
-    <form name="refresh" action="/" method="POST">
-      <input type ="submit" class="refresh-btn" name="refresh" value="Refresh">
+    <p class="hint">Tap a network to connect KNOMI to it.</p>
+    <form name="refresh" action="/" method="POST" class="actions">
+      <input type="hidden" name="refresh" value="1">
+      <button class="btn ghost" type="submit">Scan again</button>
     </form>
+  </section>
 
-    <div class="card-grid">
-      <div class="card">
-        <form id="knomi-form" name="knomi-form" action="/" method="POST">
-          <select id ="mode" name="mode">
-            <option value="ap" $ap$>AP</option>
-            <option value="sta" $sta$>STA</option>
-            <option value="apsta" $apsta$>AP+STA</option>
-          </select>
-          <label class="ant-form-item-row">
-              <span>AP SSID:&nbsp</span>
-              <input type="text" id ="ap-ssid" name="ap_ssid" $ap_ssid$ minlength="1" maxlength="32" required="required">
-          </label>
-          <label class="ant-form-item-row">
-              <span>AP PWD:&nbsp</span>
-              <input type="text" id ="ap-pwd" name="ap_password" $ap_password$ minlength="8" maxlength="64" placeholder="empty = open AP, else 8+ chars">
-          </label>
-          <label class="ant-form-item-row">
-              <span>Hostname:&nbsp</span>
-              <input type="text" id ="hostname" name="hostname" $hostname$ maxlength="15">
-          </label>
-          <label class="ant-form-item-row">
-              <span>Web UI Password:&nbsp</span>
-              <input type="password" id ="web-password" name="web_password" maxlength="64" placeholder="$web_password_status$">
-          </label>
-          <label class="ant-form-item-row">
-              <span style="font-size: 0.8rem; color: grey;">Login username for the password above is always "admin" - the browser will ask for it once a password is set.</span>
-          </label>
-          <label class="ant-form-item-row">
-              <span>Screensaver:&nbsp</span>
-              <input type="checkbox" id="screensaver" name="screensaver" $screensaver_checked$>
-              <span style="font-size: 0.8rem; color: grey;">Unchecked: show live temperatures instead of the idle animation.</span>
-          </label>
-          <label class="ant-form-item-row">
-              <span>Timezone (UTC offset, hours):&nbsp</span>
-              <input type="text" id="tz_offset" name="tz_offset" $tz_offset$ maxlength="6" placeholder="e.g. 1 or -5 or 5.5">
-              <span style="font-size: 0.8rem; color: grey;">Used for the printing screen's estimated finish time.</span>
-          </label>
-          <label class="ant-form-item-row">
-              <span>Timezone rule (POSIX, with DST):&nbsp</span>
-              <input type="text" id="tz_posix" name="tz_posix" $tz_posix$ maxlength="47" placeholder="e.g. CET-1CEST,M3.5.0,M10.5.0/3">
-              <span style="font-size: 0.8rem; color: grey;">Optional. Switches summer/winter time automatically; overrides the UTC offset above.</span>
-          </label>
-          <label class="ant-form-item-row">
-              <span>Theme Color:&nbsp</span>
-              <input type="color" id="theme_color" name="theme_color" $theme_color_hex$>
-          </label>
-        </form>
-        <input type ="submit" id="submit-btn" value ="Submit" onclick="showPopupKnomi()">
-      </div>
+  <section class="card">
+    <h2>Device</h2>
+    <form id="knomi-form" name="knomi-form" action="/" method="POST">
+      <label class="field">
+        <span>Wi-Fi mode</span>
+        <select id="mode" name="mode">
+          <option value="ap" $ap$>AP</option>
+          <option value="sta" $sta$>STA</option>
+          <option value="apsta" $apsta$>AP+STA</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>AP SSID</span>
+        <input type="text" id="ap-ssid" name="ap_ssid" $ap_ssid$ minlength="1" maxlength="32" required>
+      </label>
+      <label class="field">
+        <span>AP password</span>
+        <input type="text" id="ap-pwd" name="ap_password" $ap_password$ minlength="8" maxlength="64" placeholder="empty = open AP, else 8+ chars">
+      </label>
+      <label class="field">
+        <span>Hostname</span>
+        <input type="text" id="hostname" name="hostname" $hostname$ maxlength="15">
+      </label>
+      <label class="field">
+        <span>Web UI password</span>
+        <input type="password" id="web-password" name="web_password" maxlength="64" placeholder="$web_password_status$">
+        <p class="hint">Login name is always "admin". The browser asks for it once a password is set.</p>
+      </label>
+      <label class="field">
+        <span>Screensaver</span>
+        <input type="checkbox" id="screensaver" name="screensaver" $screensaver_checked$>
+        <p class="hint">Off: show live temperatures instead of the idle animation.</p>
+      </label>
+      <label class="field">
+        <span>UTC offset (hours)</span>
+        <input type="text" id="tz_offset" name="tz_offset" $tz_offset$ maxlength="6" placeholder="e.g. 1 or -5 or 5.5">
+        <p class="hint">Used for the estimated finish time on the print screen.</p>
+      </label>
+      <label class="field">
+        <span>Timezone rule (POSIX)</span>
+        <input type="text" id="tz_posix" name="tz_posix" $tz_posix$ maxlength="47" placeholder="e.g. CET-1CEST,M3.5.0,M10.5.0/3">
+        <p class="hint">Optional. Switches summer and winter time by itself and overrides the UTC offset.</p>
+      </label>
+      <label class="field">
+        <span>Screen theme color</span>
+        <input type="color" id="theme_color" name="theme_color" $theme_color_hex$>
+      </label>
+    </form>
+    <div class="actions">
+      <button class="btn" type="button" onclick="showPopupKnomi()">Save device settings</button>
     </div>
-    <div class="card-grid">
-      <div class="card">
-        <p style="font-size: 0.8rem; color: grey; text-align: left;">
-          STA IP: $info_sta_ip$<br>
-          AP IP: $info_ap_ip$<br>
-          Local: $info_local$<br>
-          Klipper host: $info_host$<br>
-          Firmware: $info_fw_version$<br>
-          Heap: $info_heap$
-        </p>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>About</h2>
+      <dl class="info">
+        <dt>STA IP</dt><dd>$info_sta_ip$</dd>
+        <dt>AP IP</dt><dd>$info_ap_ip$</dd>
+        <dt>mDNS</dt><dd>$info_local$</dd>
+        <dt>Moonraker</dt><dd>$info_host$</dd>
+        <dt>Firmware</dt><dd>$info_fw_version$</dd>
+        <dt>Heap</dt><dd id="st-heap">$info_heap$</dd>
+        <dt>Wi-Fi signal</dt><dd id="st-rssi">--</dd>
+        <dt>Uptime</dt><dd id="st-up">--</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Maintenance</h2>
+      <p class="hint">The backup holds Wi-Fi and printer passwords in plain text. Keep it private.</p>
+      <div class="actions" style="justify-content:flex-start">
+        <a class="btn ghost" href="/config/export">Download backup</a>
+        <button class="btn ghost" type="button" onclick="document.getElementById('config-import-file').click()">Restore backup</button>
+        <input type="file" id="config-import-file" accept=".json" hidden onchange="importConfig(this)">
       </div>
-    </div>
-    <div class="card-grid">
-      <div class="card">
-        <a href="/config/export"><input type="submit" style="background-color: #209ADE" id="sys-btn" value="Download Config Backup"></a>
-        <span style="width: 10px;"></span>
-        <input type="file" id="config-import-file" accept=".json" style="display:none" onchange="importConfig(this)">
-        <input type="submit" style="background-color: #209ADE" id="sys-btn" value="Restore Config Backup"
-               onclick="document.getElementById('config-import-file').click();">
-        <script>
-          // the device expects the JSON file as the raw request body
-          function importConfig(input) {
-            const file = input.files[0];
-            if (!file) return;
-            fetch('/config/import', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: file})
-              .then(r => r.text().then(t => alert((r.ok ? '' : 'Import failed: ') + t.replace(/<[^>]*>/g, ' '))))
-              .catch(e => alert('Import failed: ' + e));
-            input.value = '';
-          }
-        </script>
+      <div class="actions" style="justify-content:flex-start">
+        <a class="btn" href="update">Update firmware</a>
+        <button class="btn danger" type="button" onclick="showPopupRestart()">Restart</button>
       </div>
-    </div>
-    <div class="card-grid">
-      <div class="card">
-        <a href="update"><input type="submit" style="background-color: #C02E2F" id="sys-btn" value ="Update Firmware"></a>
-        <span style="width: 10px;"></span>
-        <form id="restart-form" name="restart-form" action="/" method="POST">
-            <input type="hidden" name="restart">
-        </form>
-        <input type ="submit" style="background-color: #000000" id="sys-btn" value="Restart" onclick="showPopupRestart()">
-      </div>
-    </div>
-    <div id="popup_id">
-      <div class="popup">
-        <p id="popup_title_id" class="popup_title"></p>
-        <p id="popup_content_id" class="popup_content"></p>
-        <div class="popup_btn">
-          <button style="background-color: #525252" onclick="popupCancel()">Cancel</button>
-          <button onclick="popupConfirm()">Confirm</button>
-        </div>
-      </div>
+      <form id="restart-form" name="restart-form" action="/" method="POST">
+        <input type="hidden" name="restart">
+      </form>
+    </section>
+  </div>
+</main>
+<footer>KNOMI custom firmware</footer>
+
+<div id="modalOne" class="modal">
+  <div class="dialog">
+    <span class="close">&times;</span>
+    <h3>Connect to Wi-Fi</h3>
+    <form action="/" method="POST">
+      <input readonly id="ssid" type="text" name="ssid" placeholder="ssid">
+      <input type="password" name="password" placeholder="password">
+      <div class="actions"><button class="btn" type="submit">Connect</button></div>
+    </form>
+  </div>
+</div>
+
+<div id="popup_id">
+  <div class="dialog">
+    <h3 id="popup_title_id"></h3>
+    <div id="popup_content_id"></div>
+    <div class="actions">
+      <button class="btn ghost" type="button" onclick="popupAnswer(false)">Cancel</button>
+      <button class="btn" type="button" onclick="popupAnswer(true)">Confirm</button>
     </div>
   </div>
+</div>
 
-  <script>
-    let modalBtns = [...document.querySelectorAll(".showpop")];
-    modalBtns.forEach(function (btn, index) {
-      btn.onclick = function (event) {
-        let modal = btn.getAttribute("data-modal");
-        document.getElementById(modal).style.display = "block";
-        console.log(modalBtns[index].getElementsByClassName("ssid")[0].innerHTML,document.getElementById("ssid"))
-        document.getElementById("ssid").value = modalBtns[index].getElementsByClassName("ssid")[0].innerHTML;
-      };
+<script>
+var popupResolve = null;
+function el(id) { return document.getElementById(id); }
+function val(id) { return el(id).value; }
+// builds the confirm dialog with textContent, so field values are never parsed as HTML
+function askConfirm(title, rows, text) {
+  el("popup_title_id").textContent = title;
+  var box = el("popup_content_id");
+  box.textContent = "";
+  if (rows) {
+    var dl = document.createElement("dl");
+    dl.className = "kv";
+    rows.forEach(function (r) {
+      var dt = document.createElement("dt"); dt.textContent = r[0];
+      var dd = document.createElement("dd"); dd.textContent = r[1] || "(empty)";
+      dl.appendChild(dt); dl.appendChild(dd);
     });
-    let closeBtns = [...document.querySelectorAll(".close")];
-    closeBtns.forEach(function (btn) {
-      btn.onclick = function () {
-        let modal = btn.closest(".modal");
-        modal.style.display = "none";
-      };
-    });
-    window.onclick = function (event) {
-      if (event.target.className === "modal") {
-        event.target.style.display = "none";
-      }
-    };
-  </script>
+    box.appendChild(dl);
+  }
+  if (text) { var p = document.createElement("p"); p.textContent = text; box.appendChild(p); }
+  el("popup_id").style.display = "block";
+  return new Promise(function (resolve) { popupResolve = resolve; });
+}
+function popupAnswer(ok) {
+  el("popup_id").style.display = "none";
+  if (popupResolve) { popupResolve(ok); popupResolve = null; }
+}
+async function showPopupKlipper() {
+  var active = document.querySelector('input[name="active_printer"]:checked');
+  var i = active ? active.value : "0";
+  var ok = await askConfirm("Save printers", [
+    ["Active printer", val("printer" + i + "_name") || ("#" + i)],
+    ["Moonraker host", val("printer" + i + "_ip")],
+    ["Port", val("printer" + i + "_port")],
+    ["Tool", val("printer" + i + "_tool")]]);
+  if (ok) el("klipper-form").submit();
+}
+async function showPopupKnomi() {
+  var m = el("mode");
+  var ok = await askConfirm("Save device settings", [
+    ["Wi-Fi mode", m.options[m.selectedIndex].text],
+    ["AP SSID", val("ap-ssid")],
+    ["AP password", val("ap-pwd")],
+    ["Hostname", val("hostname")]]);
+  if (ok) el("knomi-form").submit();
+}
+async function showPopupRestart() {
+  var ok = await askConfirm("Restart KNOMI?", null,
+    "KNOMI drops the network connection and restarts. Reload this page after it is back.");
+  if (ok) el("restart-form").submit();
+}
+// the device expects the JSON file as the raw request body
+function importConfig(input) {
+  var file = input.files[0];
+  if (!file) return;
+  fetch("/config/import", {method: "POST", headers: {"Content-Type": "application/json"}, body: file})
+    .then(function (r) { return r.text().then(function (t) { alert((r.ok ? "" : "Import failed: ") + t.replace(/<[^>]*>/g, " ")); }); })
+    .catch(function (e) { alert("Import failed: " + e); });
+  input.value = "";
+}
+
+document.querySelectorAll(".showpop").forEach(function (row) {
+  row.onclick = function () {
+    el(row.getAttribute("data-modal")).style.display = "block";
+    el("ssid").value = row.querySelector(".ssid").textContent;
+  };
+});
+document.querySelectorAll(".modal .close").forEach(function (btn) {
+  btn.onclick = function () { btn.closest(".modal").style.display = "none"; };
+});
+window.addEventListener("click", function (e) {
+  if (e.target.classList && e.target.classList.contains("modal")) e.target.style.display = "none";
+});
+
+// live status from /api/status
+function hms(s) {
+  var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h ? h + "h " + (m < 10 ? "0" : "") + m + "m" : m + "m " + (s % 60) + "s";
+}
+function temp(id, cur, tgt, max) {
+  el(id).textContent = cur;
+  el(id + "-t").textContent = tgt > 0 ? "/ " + tgt + "°" : "";
+  el(id + "-b").style.width = Math.min(100, Math.max(0, cur / max * 100)) + "%";
+}
+function setState(text, cls) {
+  var s = el("st-state");
+  s.textContent = text;
+  s.className = "pill " + cls;
+}
+function poll() {
+  fetch("/api/status", {cache: "no-store"})
+    .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+    .then(function (d) {
+      el("st-name").textContent = d.printer || "Printer";
+      if (!d.connected) setState("Moonraker offline", "bad");
+      else if (!d.ready) setState("Klipper not ready", "warn");
+      else if (d.paused) setState("Paused", "warn");
+      else if (d.printing) setState("Printing", "run");
+      else setState("Ready", "ok");
+      temp("st-noz", d.nozzle, d.nozzle_target, 300);
+      temp("st-bed", d.bed, d.bed_target, 120);
+      el("st-layer").textContent = d.printing && d.layer >= 0 && d.layers > 0 ? d.layer + " / " + d.layers : "--";
+      el("st-time").textContent = d.printing ? hms(d.duration) : "--";
+      el("st-progress").hidden = !d.printing;
+      el("st-file").textContent = d.file;
+      el("st-pct").textContent = d.progress + "%";
+      el("st-pct-b").style.width = d.progress + "%";
+      el("st-rssi").textContent = d.rssi ? d.rssi + " dBm" : "--";
+      el("st-up").textContent = hms(d.uptime);
+      el("st-heap").textContent = d.heap_kb + " KB free";
+    })
+    .catch(function () { setState("KNOMI unreachable", "bad"); })
+    .finally(function () { setTimeout(poll, document.hidden ? 15000 : 3000); });
+}
+poll();
+</script>
 </body>
 </html>)rawliteral";

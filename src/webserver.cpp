@@ -435,6 +435,42 @@ void webserver_setup(void) {
         }
     });
 
+    // Live state for the status card on the page (read-only, polled every
+    // few seconds). Copies moonraker.data under data_lock like the LVGL task.
+    server.on("/api/status", HTTP_GET, [](AsyncWebServerRequest *request){
+        if (!web_auth_ok(request))
+            return request->requestAuthentication();
+        moonraker_data_t d;
+        if (xSemaphoreTake(moonraker.data_lock, pdMS_TO_TICKS(100)) != pdTRUE)
+            return request->send(503, "text/plain", "busy");
+        d = moonraker.data;
+        xSemaphoreGive(moonraker.data_lock);
+
+        JsonDocument doc;
+        doc["printer"] = knomi_config.printers[knomi_config.active_printer].name;
+        doc["connected"] = !moonraker.unconnected;
+        doc["ready"] = !moonraker.unready;
+        doc["printing"] = d.printing;
+        doc["paused"] = d.pause;
+        doc["nozzle"] = d.nozzle_actual;
+        doc["nozzle_target"] = d.nozzle_target;
+        doc["bed"] = d.bed_actual;
+        doc["bed_target"] = d.bed_target;
+        doc["progress"] = d.progress;
+        doc["file"] = d.file_path;
+        doc["layer"] = d.current_layer;
+        doc["layers"] = d.total_layer;
+        doc["duration"] = d.print_duration;
+        doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
+        doc["uptime"] = (uint32_t)(millis() / 1000);
+        doc["heap_kb"] = ESP.getFreeHeap() / 1024;
+        String json;
+        serializeJson(doc, json);
+        AsyncWebServerResponse *response = request->beginResponse(200, "application/json", json);
+        response->addHeader("Cache-Control", "no-store");
+        request->send(response);
+    });
+
     // Full config backup/restore as JSON - includes WiFi/printer passwords in
     // plaintext, since a restore needs to reproduce a fully working device.
     // That's an accepted tradeoff here because it's a file the user explicitly
