@@ -164,7 +164,10 @@ void lv_loop_moonraker_change_screen(void) {
             return;
         case LV_SCREEN_PRINT:
             lv_goto_busy_screen(ui_ScreenMainGif, LV_SCREEN_PRINT, &gif_print);
-            if (moonraker.data.progress >= 1 || !moonraker.data.printing)
+            // leave the "about to print" GIF once filament moves: file-relative
+            // progress stays at 0 % through PRINT_START and the purge line,
+            // and the GIF then looked like the screen was stuck
+            if (moonraker.data.progress >= 1 || moonraker.data.filament_used > 0 || !moonraker.data.printing)
                 screen_state = LV_SCREEN_STATE_IDLE;
             return;
         case LV_SCREEN_STATE_PLAYING:
