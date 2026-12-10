@@ -4,6 +4,40 @@
 
 #include "ui/ui.h"
 #include "moonraker.h"
+#include "knomi.h"
+#include <esp_ota_ops.h>
+
+// OTA probation: the Arduino core would mark a freshly flashed app valid as
+// soon as it boots. Returning true keeps it pending, so the bootloader falls
+// back to the previous app if this one crashes or reboots before
+// ota_probation_task() confirms it.
+extern "C" bool verifyRollbackLater() { return true; }
+
+#define OTA_PROBATION_STABLE_MS  30000   // connected and running this long = good
+#define OTA_PROBATION_TIMEOUT_MS 180000  // no Wi-Fi by then = roll back
+
+static void ota_probation_task(void * parameter) {
+    uint32_t connected_since = 0;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        if (wifi_get_connect_status() == WIFI_STATUS_CONNECTED) {
+            if (connected_since == 0) connected_since = millis();
+            if (millis() - connected_since >= OTA_PROBATION_STABLE_MS) {
+                esp_ota_mark_app_valid_cancel_rollback();
+                Serial.println("OTA probation passed, app marked valid");
+                vTaskDelete(NULL);
+            }
+        } else {
+            connected_since = 0;
+        }
+        if (millis() >= OTA_PROBATION_TIMEOUT_MS) {
+            Serial.println("OTA probation failed (no Wi-Fi), rolling back");
+            esp_ota_mark_app_invalid_rollback_and_reboot(); // reboots if a previous app exists
+            esp_ota_mark_app_valid_cancel_rollback();       // none to go back to: keep this one
+            vTaskDelete(NULL);
+        }
+    }
+}
 
 
 // Hardware init
@@ -41,6 +75,12 @@ void setup() {
 #endif
 
     moonraker.begin(); // mutexes must exist before the tasks use them
+
+    esp_ota_img_states_t ota_state;
+    if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &ota_state) == ESP_OK
+        && ota_state == ESP_OTA_IMG_PENDING_VERIFY) {
+        xTaskCreate(ota_probation_task, "ota probation", 3072, NULL, 1, NULL);
+    }
 
     xTaskCreate(lvgl_ui_task, "lvgl ui",
         8192,  // Stack size (bytes); 4096 left no headroom for HTTP/JSON/printf/GIF decode

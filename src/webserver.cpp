@@ -2,6 +2,7 @@
 #include <AsyncElegantOTA.h>
 #include <ESPmDNS.h>
 #include <ArduinoJson.h>
+#include <esp_ota_ops.h>
 
 #include "knomi.h"
 #include "moonraker.h"
@@ -482,6 +483,11 @@ void webserver_setup(void) {
         doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
         doc["uptime"] = (uint32_t)(millis() / 1000);
         doc["heap_kb"] = ESP.getFreeHeap() / 1024;
+        // "pending" right after an OTA until main.cpp's probation confirms it
+        esp_ota_img_states_t ota_state;
+        if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &ota_state) == ESP_OK)
+            doc["app_state"] = ota_state == ESP_OTA_IMG_PENDING_VERIFY ? "pending" : "valid";
+        doc["app_partition"] = esp_ota_get_running_partition()->label;
         String json;
         serializeJson(doc, json);
         AsyncWebServerResponse *response = request->beginResponse(200, "application/json", json);
