@@ -25,6 +25,7 @@ void lv_btn_set_style(lv_obj_t * const obj, lv_coord_t radius, lv_color_t outlin
 // (needs the extern "C" linkage that header already provides, since ui.c -
 // a plain C file - calls it directly from a gesture handler)
 void lv_loop_printer_select(void);
+void lv_loop_roller_fetch(void); // file/service lists fetched off the lvgl task
 bool lv_printer_select_is_switching(void);
 // lv_theme_color.cpp
 lv_color_t lv_theme_color(void);

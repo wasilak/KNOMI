@@ -122,20 +122,97 @@ static void roller_options_copy(char * dst, size_t dst_size, const String & src)
     if (used > 0 && dst[used - 1] == '\n') dst[used - 1] = 0;
 }
 
-void lv_roller_set_type_print(lv_event_t * e) {
-    String list = moonraker.send_request("GET", "/server/files/list?");
-    if (!list.isEmpty()) {
-        JsonDocument json_parse;
-        deserializeJson(json_parse, list);
-        JsonArray files = json_parse["result"].as<JsonArray>();
-        String gcodes;
-        for (JsonObject file : files) {
-            gcodes += file["path"].as<String>() + "\n";
-        }
-        roller_options_copy(gcode_options, sizeof(gcode_options), gcodes);
-    }
+// The file and service lists come from the printer. Fetching them on the
+// lvgl task froze screen and touch for up to 8 s (3 s connect + 5 s read)
+// when the printer was slow or off, so a one-shot task fetches them and
+// lv_loop_roller_fetch() puts the result in the roller. Until then the
+// roller shows a placeholder and its button does nothing.
+static volatile bool roller_fetch_busy = false;
+static bool roller_fetch_ready = false;          // set with release order
+static UI_ROLLER_TYPE roller_fetch_type = UI_ROLLER_NULL;
+static bool roller_list_valid[UI_ROLLER_MENU_NUM]; // roller shows real entries
+static String roller_fetch_opts;
+static String roller_fetch_names[20];
+extern String service_name_id[20];
 
-    lv_roller_set_type(UI_ROLLER_PRINT);
+static void roller_fetch_task(void * parameter) {
+    UI_ROLLER_TYPE type = (UI_ROLLER_TYPE)(uintptr_t)parameter;
+    String opts;
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < ACOUNT(roller_fetch_names); i++) roller_fetch_names[i] = "";
+    if (type == UI_ROLLER_PRINT) {
+        String list = moonraker.send_request("GET", "/server/files/list?");
+        JsonDocument filter;
+        filter["result"][0]["path"] = true; // keep only the paths in RAM
+        JsonDocument json_parse;
+        if (!list.isEmpty() && !deserializeJson(json_parse, list, DeserializationOption::Filter(filter))) {
+            for (JsonObject file : json_parse["result"].as<JsonArray>()) {
+                opts += file["path"].as<String>() + "\n";
+            }
+        }
+    } else {
+        String list = moonraker.send_request("GET", "/machine/system_info");
+        JsonDocument json_parse;
+        if (!list.isEmpty() && !deserializeJson(json_parse, list)) {
+            for (JsonVariant v : json_parse["result"]["system_info"]["available_services"].as<JsonArray>()) {
+                if (n >= ACOUNT(roller_fetch_names)) break;
+                String option = v.as<String>();
+                if (option.isEmpty()) continue;
+                roller_fetch_names[n++] = option;
+                option[0] = toupper(option[0]);
+                opts += option + "\n";
+            }
+        }
+    }
+    roller_fetch_opts = opts;
+    roller_fetch_type = type;
+    // the lvgl task reads the result and clears roller_fetch_busy
+    __atomic_store_n(&roller_fetch_ready, true, __ATOMIC_RELEASE);
+    vTaskDelete(NULL);
+}
+
+// one fetch at a time; a list requested meanwhile is fetched after it
+static void roller_fetch_spawn(UI_ROLLER_TYPE type) {
+    if (roller_fetch_busy) return;
+    roller_fetch_busy = true;
+    if (xTaskCreate(roller_fetch_task, "roller fetch", 8192, (void *)(uintptr_t)type, 5, NULL) != pdPASS)
+        roller_fetch_busy = false;
+}
+
+static void roller_fetch_start(UI_ROLLER_TYPE type, char * buf, size_t buf_size) {
+    roller_list_valid[type] = false;
+    roller_options_copy(buf, buf_size, "Loading...");
+    lv_roller_set_type(type);
+    roller_fetch_spawn(type);
+}
+
+void lv_loop_roller_fetch(void) {
+    if (!__atomic_load_n(&roller_fetch_ready, __ATOMIC_ACQUIRE)) return;
+    UI_ROLLER_TYPE type = roller_fetch_type;
+    bool ok = !roller_fetch_opts.isEmpty();
+    bool print = (type == UI_ROLLER_PRINT);
+    char * buf = print ? gcode_options : service_options;
+    size_t size = print ? sizeof(gcode_options) : sizeof(service_options);
+    roller_options_copy(buf, size, ok ? roller_fetch_opts : String(print ? "No files" : "Unavailable"));
+    if (!print) {
+        for (uint8_t i = 0; i < ACOUNT(service_name_id); i++) service_name_id[i] = roller_fetch_names[i];
+    }
+    roller_list_valid[type] = ok;
+    roller_fetch_opts = "";
+    __atomic_store_n(&roller_fetch_ready, false, __ATOMIC_RELEASE);
+    roller_fetch_busy = false;
+    if (cur_menu == NULL) return;
+    UI_ROLLER_TYPE shown = cur_menu->this_type;
+    if (shown == type) {
+        // refresh only if that list is still the one on screen
+        lv_roller_set_options(ui_roller, cur_menu->options, LV_ROLLER_MODE_NORMAL);
+    } else if ((shown == UI_ROLLER_PRINT || shown == UI_ROLLER_SERVICE) && !roller_list_valid[shown]) {
+        roller_fetch_spawn(shown); // it was opened while this fetch ran
+    }
+}
+
+void lv_roller_set_type_print(lv_event_t * e) {
+    roller_fetch_start(UI_ROLLER_PRINT, gcode_options, sizeof(gcode_options));
 }
 
 void lv_roller_set_type_preheat(lv_event_t * e) {
@@ -215,26 +292,7 @@ void lv_roller_preheat_clicked(lv_event_t * e, uint16_t opt_id) {
 
 String service_name_id[20];
 void lv_roller_set_service(void) {
-    String list = moonraker.send_request("GET", "/machine/system_info");
-    if (!list.isEmpty()) {
-        JsonDocument json_parse;
-        deserializeJson(json_parse, list);
-        JsonArray files = json_parse["result"]["system_info"]["available_services"].as<JsonArray>();
-        String services;
-        uint8_t i = 0;
-        for (JsonVariant file : files) {
-            if (i >= ACOUNT(service_name_id)) break;
-            String option = file.as<String>();
-            if (option.isEmpty()) continue;
-            service_name_id[i] = option;
-            option[0] = toupper(option[0]);
-            services += option + "\n";
-            i++;
-        }
-        roller_options_copy(service_options, sizeof(service_options), services);
-    }
-
-    lv_roller_set_type(UI_ROLLER_SERVICE);
+    roller_fetch_start(UI_ROLLER_SERVICE, service_options, sizeof(service_options));
 }
 
 void lv_roller_setting_clicked(lv_event_t * e, uint16_t opt_id) {
@@ -378,6 +436,7 @@ void lv_roller_btn_clicked(lv_event_t * e) {
             lv_roller_control_klipper_clicked(e, opt_id);
             break;
         case UI_ROLLER_SERVICE:
+            if (!roller_list_valid[UI_ROLLER_SERVICE]) break; // placeholder shown
             service_opt_id = lv_roller_get_selected(ui_roller);
             lv_roller_set_type(UI_ROLLER_CONTROL_SERVICE);
             break;
@@ -391,6 +450,7 @@ void lv_roller_btn_clicked(lv_event_t * e) {
             lv_roller_preheat_clicked(e, opt_id);
             break;
         case UI_ROLLER_PRINT:
+            if (!roller_list_valid[UI_ROLLER_PRINT]) break; // placeholder shown
             lv_dialog_goto_print();
             break;
     }

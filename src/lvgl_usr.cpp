@@ -165,6 +165,11 @@ void lvgl_ui_task(void * parameter) {
         lv_idle_clock_refresh(false);
         lvgl_stage = "printer_select";
         lv_loop_printer_select();
+        lvgl_stage = "roller_fetch";
+        lv_loop_roller_fetch();
+
+        gif_run_only_when_shown(ui_img_main_gif);
+        gif_run_only_when_shown(img_welcome_gif);
 
         lvgl_stage = "delay";
         delay(5);
