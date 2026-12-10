@@ -86,10 +86,15 @@ static void lv_remove_popup_screen(void) {
 // to wedge both tasks against each other mid-print (2026-10-08).
 void lv_loop_http_error_popup(void) {
     if (!moonraker.http_error_pending) return;
+    // copy under data_lock: a second 400 may be writing the text right now
+    char msg[sizeof(moonraker.http_error_msg)];
+    if (xSemaphoreTake(moonraker.data_lock, 0) != pdTRUE) return;  // next loop
+    strlcpy(msg, moonraker.http_error_msg, sizeof(msg));
     moonraker.http_error_pending = false;
+    xSemaphoreGive(moonraker.data_lock);
     // plain dismiss, unless the connection popup is what is showing
     if (lv_popup_status == LV_POPUP_NULL) popup_route_to_printer_select = false;
-    lv_popup_warning(moonraker.http_error_msg, true);
+    lv_popup_warning(msg, true);
 }
 
 void lv_loop_popup_screen(void) {

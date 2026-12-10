@@ -56,7 +56,7 @@ class MOONRAKER {
         SemaphoreHandle_t data_lock;
         // set by send_request() when a request 400s; picked up and shown by
         // lv_loop_http_error_popup() on the LVGL task (LVGL must not be
-        // called from moonraker_task)
+        // called from moonraker_task); both written and read under data_lock
         char http_error_msg[160];
         volatile bool http_error_pending;
         void begin(void);

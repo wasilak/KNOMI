@@ -85,8 +85,11 @@ String MOONRAKER::request(const char * type, String path, bool show_errors, bool
                 String msg = json_parse["error"]["message"].as<String>();
                 msg.replace("\\n", "\n");
                 // shown by lv_loop_http_error_popup() on the LVGL task
+                // data_lock: the LVGL task copies the text out under it
+                xSemaphoreTake(data_lock, portMAX_DELAY);
                 strlcpy(http_error_msg, msg.c_str(), sizeof(http_error_msg));
                 http_error_pending = true;
+                xSemaphoreGive(data_lock);
             }
         }
     } else {
