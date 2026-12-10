@@ -125,7 +125,7 @@ static void roller_options_copy(char * dst, size_t dst_size, const String & src)
 void lv_roller_set_type_print(lv_event_t * e) {
     String list = moonraker.send_request("GET", "/server/files/list?");
     if (!list.isEmpty()) {
-        DynamicJsonDocument json_parse(list.length() * 2);
+        JsonDocument json_parse;
         deserializeJson(json_parse, list);
         JsonArray files = json_parse["result"].as<JsonArray>();
         String gcodes;
@@ -217,7 +217,7 @@ String service_name_id[20];
 void lv_roller_set_service(void) {
     String list = moonraker.send_request("GET", "/machine/system_info");
     if (!list.isEmpty()) {
-        DynamicJsonDocument json_parse(list.length() * 2);
+        JsonDocument json_parse;
         deserializeJson(json_parse, list);
         JsonArray files = json_parse["result"]["system_info"]["available_services"].as<JsonArray>();
         String services;

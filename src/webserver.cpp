@@ -459,8 +459,7 @@ void webserver_setup(void) {
         if (!web_auth_ok(request))
             return request->requestAuthentication();
 
-        // up to ~700 B of strings plus ~40 slots: 1024 dropped fields silently
-        DynamicJsonDocument doc(3072);
+        JsonDocument doc;
         // every field is read with a default on import, so old backups load
         // on newer firmware; bump this only if a field changes meaning
         doc["schema_version"] = 1;
@@ -470,9 +469,9 @@ void webserver_setup(void) {
         doc["ap_ssid"] = knomi_config.ap_ssid;
         doc["ap_pwd"] = knomi_config.ap_pwd;
         doc["hostname"] = knomi_config.hostname;
-        JsonArray printers = doc.createNestedArray("printers");
+        JsonArray printers = doc["printers"].to<JsonArray>();
         for (uint8_t i = 0; i < MAX_PRINTERS; i++) {
-            JsonObject p = printers.createNestedObject();
+            JsonObject p = printers.add<JsonObject>();
             p["name"] = knomi_config.printers[i].name;
             p["ip"] = knomi_config.printers[i].ip;
             p["port"] = knomi_config.printers[i].port;
@@ -509,7 +508,7 @@ void webserver_setup(void) {
             if (body == NULL)
                 return request->send(400, "text/plain", "No config received (send the JSON file as the request body, max 4 KB)");
 
-            DynamicJsonDocument doc(3072);
+            JsonDocument doc;
             DeserializationError err = deserializeJson(doc, body);
             if (err) {
                 Serial.printf("config import: parse error: %s\r\n", err.c_str());

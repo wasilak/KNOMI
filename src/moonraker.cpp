@@ -76,7 +76,7 @@ String MOONRAKER::request(const char * type, String path, bool show_errors, bool
         }
         response = client.getString();
         if (code == 400 && show_errors && !response.isEmpty()) {
-            DynamicJsonDocument json_parse(response.length() * 2);
+            JsonDocument json_parse;
             DeserializationError json_err = deserializeJson(json_parse, response);
             if (json_err) {
                 Serial.printf("moonraker: failed to parse error response: %s\r\n", json_err.c_str());
@@ -158,7 +158,7 @@ void MOONRAKER::get_printer_ready(void) {
     // value, the fail counter decides when the printer counts as gone
     if (last_code <= 0) return;
     if (!webhooks.isEmpty()) {
-        DynamicJsonDocument json_parse(webhooks.length() * 2);
+        JsonDocument json_parse;
         DeserializationError json_err = deserializeJson(json_parse, webhooks);
         if (json_err) {
             Serial.printf("moonraker: get_printer_ready parse error: %s\r\n", json_err.c_str());
@@ -178,7 +178,7 @@ void MOONRAKER::get_printer_info(void) {
         Serial.println("Empty: moonraker: get_printer_info");
         return;
     }
-    DynamicJsonDocument json_parse(printer_info.length() * 2);
+    JsonDocument json_parse;
     DeserializationError json_err = deserializeJson(json_parse, printer_info);
     if (json_err) {
         Serial.printf("moonraker: get_printer_info parse error: %s\r\n", json_err.c_str());
@@ -221,7 +221,7 @@ void MOONRAKER::get_progress(void) {
         Serial.println("Empty: moonraker: get_progress");
         return;
     }
-    DynamicJsonDocument json_parse(display_status.length() * 2);
+    JsonDocument json_parse;
     DeserializationError json_err = deserializeJson(json_parse, display_status);
     if (json_err) {
         Serial.printf("moonraker: get_progress parse error: %s\r\n", json_err.c_str());
@@ -299,8 +299,8 @@ bool MOONRAKER::get_file_metadata(const String & filename) {
         return false;
     }
     // the response carries thumbnail lists etc.; keep only what we use
-    StaticJsonDocument<256> filter;
-    JsonObject f = filter.createNestedObject("result");
+    JsonDocument filter;
+    JsonObject f = filter["result"].to<JsonObject>();
     f["estimated_time"] = true;
     f["layer_height"] = true;
     f["first_layer_height"] = true;
@@ -308,7 +308,7 @@ bool MOONRAKER::get_file_metadata(const String & filename) {
     f["filament_total"] = true;
     f["gcode_start_byte"] = true;
     f["gcode_end_byte"] = true;
-    DynamicJsonDocument json_parse(1024);
+    JsonDocument json_parse;
     DeserializationError json_err = deserializeJson(json_parse, meta, DeserializationOption::Filter(filter));
     if (json_err) {
         Serial.printf("moonraker: get_file_metadata parse error: %s\r\n", json_err.c_str());
@@ -335,7 +335,7 @@ void MOONRAKER::get_knomi_status(void) {
         Serial.println("Empty: moonraker: get_knomi_status");
         return;
     }
-    DynamicJsonDocument json_parse(knomi_status.length() * 2);
+    JsonDocument json_parse;
     DeserializationError json_err = deserializeJson(json_parse, knomi_status);
     if (json_err) {
         Serial.printf("moonraker: get_knomi_status parse error: %s\r\n", json_err.c_str());
