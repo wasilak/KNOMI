@@ -291,6 +291,9 @@ void wifi_config_loop(bool first_setup) {
     if (knomi_config_require & WEB_POST_WIFI_CONFIG_MODE) {
         knomi_config_require &= ~WEB_POST_WIFI_CONFIG_MODE;
         wifi_mode_t last_mode = WiFi.getMode();
+        // no modem sleep: USB powered, and sleeping until the next DTIM beacon
+        // made the web UI and OTA uploads lag (ping avg 36 ms, max 159 ms)
+        WiFi.setSleep(false); // kept and applied when STA starts
         WiFi.mode(wifi_mode);  /*ESP32 Access point configured*/
         sta_fallback = false;
         wifi_refresh_connected();
