@@ -27,6 +27,7 @@ typedef struct {
 
     bool pause;
     bool printing;    // is klipper in a printing task (including printing, pausing, paused, cancelling)
+    bool print_failed; // print_stats.state is cancelled or error: the last print did not finish
     bool homing;
     bool probing;
     bool qgling;

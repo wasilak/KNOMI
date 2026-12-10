@@ -219,6 +219,7 @@ void MOONRAKER::get_status(void) {
     String state = status["print_stats"]["state"] | "";
     work.pause = (state == "paused");
     work.printing = (state == "printing") || work.pause;
+    work.print_failed = (state == "cancelled") || (state == "error");
 
     work.bed_actual = int16_t(lround(status["heater_bed"]["temperature"].as<double>()));
     work.bed_target = int16_t(lround(status["heater_bed"]["target"].as<double>()));
@@ -381,6 +382,7 @@ void MOONRAKER::http_get_loop(void) {
             work.qgling = keep.qgling;
             work.heating_nozzle = keep.heating_nozzle;
             work.heating_bed = keep.heating_bed;
+            work.print_failed = keep.print_failed;
         }
     }
 

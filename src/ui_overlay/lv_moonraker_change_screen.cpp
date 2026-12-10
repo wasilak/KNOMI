@@ -151,7 +151,8 @@ void lv_loop_moonraker_change_screen(void) {
             break;
         case LV_SCREEN_STATE_IDLE:
             if (!moonraker.data.printing) {
-                screen_state = LV_SCREEN_PRINT_OK;
+                // the print-finished animation only for a print that finished
+                screen_state = moonraker.data.print_failed ? LV_SCREEN_STATE_INIT : LV_SCREEN_PRINT_OK;
                 return;
             }
             break;
@@ -288,9 +289,11 @@ void lv_loop_moonraker_change_screen_value(void) {
     static uint32_t eta_duration = 0xFFFFFFFF;
     static uint32_t eta_refresh_ms = 0;
     static bool eta_paused = false;
+    static bool eta_shown = true; // labels may hold text: clear them once when not printing
     if (moonraker.data.printing && moonraker.data.pause) {
         if (!eta_paused) {
             eta_paused = true;
+            eta_shown = true;
             lv_label_set_text(ui_label_printing_eta, "Paused");
             lv_label_set_text(ui_label_printing_finish, "");
         }
@@ -299,6 +302,7 @@ void lv_loop_moonraker_change_screen_value(void) {
                                     || eta_duration != moonraker.data.print_duration
                                     || millis() - eta_refresh_ms > 30000)) {
         eta_paused = false;
+        eta_shown = true;
         eta_refresh_ms = millis();
         eta_progress = moonraker.data.progress_f;
         eta_duration = moonraker.data.print_duration;
@@ -325,7 +329,9 @@ void lv_loop_moonraker_change_screen_value(void) {
                 lv_label_set_text(ui_label_printing_finish, ""); // no NTP sync yet
             }
         }
-    } else if (!moonraker.data.printing) {
+    } else if (!moonraker.data.printing && eta_shown) {
+        // once: this loop runs every 5 ms, and set_text reallocates the label
+        eta_shown = false;
         lv_label_set_text(ui_label_printing_eta, "");
         lv_label_set_text(ui_label_printing_finish, "");
         eta_progress = -1;
