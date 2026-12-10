@@ -6,6 +6,10 @@
 #include "ui/ui.h"
 #include "moonraker.h"
 #include "ui_overlay/lv_overlay.h"
+#include "knomi.h"
+
+volatile const char * lvgl_stage = "init";
+volatile uint32_t lvgl_heartbeat_ms = 0; // 0 until the loop runs
 
 
 /****************** lvgl ui call function ******************/
@@ -99,36 +103,49 @@ void lvgl_ui_task(void * parameter) {
     lv_btn_set_extrude(NULL);
 
     for(;;) {
+        lvgl_heartbeat_ms = millis();
         // lvgl task, must run in loop first.
+        lvgl_stage = "timer_handler";
         lv_timer_handler();
 
         wifi_status_t status = wifi_get_connect_status();
 
+        lvgl_stage = "wifi_screen";
         lv_loop_wifi_change_screen(status);
 
         if (status == WIFI_STATUS_CONNECTED) {
 
+            lvgl_stage = "popups";
             lv_loop_popup_screen();
             lv_loop_http_error_popup();
+            lvgl_stage = "set_temp";
             lv_loop_set_temp_screen();
 
             if (!moonraker.unconnected && !moonraker.unready) {
                 // moonraker_task publishes a full snapshot under data_lock;
                 // if it is copying right now, skip this tick
                 if (xSemaphoreTake(moonraker.data_lock, 0) == pdTRUE) {
+                    lvgl_stage = "moonraker_screen";
                     lv_loop_moonraker_change_screen();
+                    lvgl_stage = "moonraker_values";
                     lv_loop_moonraker_change_screen_value();
                     xSemaphoreGive(moonraker.data_lock);
                 }
             }
         }
 
+        lvgl_stage = "auto_idle";
         lv_loop_auto_idle(status);
+        lvgl_stage = "button";
         lv_loop_btn_event();
+        lvgl_stage = "theme";
         lv_loop_theme_color_sync();
+        lvgl_stage = "idle_clock";
         lv_idle_clock_refresh(false);
+        lvgl_stage = "printer_select";
         lv_loop_printer_select();
 
+        lvgl_stage = "delay";
         delay(5);
     }
 }

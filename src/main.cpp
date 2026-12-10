@@ -22,6 +22,29 @@ static bool ota_probation_reachable(void) {
     return wifi_get_connect_status() == WIFI_STATUS_CONNECTED || WiFi.softAPgetStationNum() > 0;
 }
 
+// LVGL guard: a stuck lvgl ui task also kills touch (read in that task).
+// Restart instead, and keep the step it was stuck in across the restart.
+#define LVGL_STUCK_MS 15000
+#define LVGL_FREEZE_MAGIC 0x4B4E4F4D
+RTC_NOINIT_ATTR static uint32_t lvgl_freeze_magic;
+RTC_NOINIT_ATTR static char lvgl_freeze_stage[24];
+static char lvgl_freeze_seen[24] = "";
+
+const char * lvgl_last_freeze(void) { return lvgl_freeze_seen; }
+
+static void lvgl_guard_task(void * parameter) {
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        uint32_t beat = lvgl_heartbeat_ms;
+        if (beat != 0 && millis() - beat > LVGL_STUCK_MS) {
+            strlcpy(lvgl_freeze_stage, (const char *)lvgl_stage, sizeof(lvgl_freeze_stage));
+            lvgl_freeze_magic = LVGL_FREEZE_MAGIC;
+            Serial.printf("lvgl task stuck in %s, restarting\r\n", lvgl_freeze_stage);
+            esp_restart();
+        }
+    }
+}
+
 static void ota_probation_task(void * parameter) {
     uint32_t connected_since = 0;
     for (;;) {
@@ -83,6 +106,13 @@ void setup() {
 #endif
 
     moonraker.begin(); // mutexes must exist before the tasks use them
+
+    if (lvgl_freeze_magic == LVGL_FREEZE_MAGIC) {
+        lvgl_freeze_stage[sizeof(lvgl_freeze_stage) - 1] = 0;
+        strlcpy(lvgl_freeze_seen, lvgl_freeze_stage, sizeof(lvgl_freeze_seen));
+    }
+    lvgl_freeze_magic = 0;
+    xTaskCreate(lvgl_guard_task, "lvgl guard", 2560, NULL, 2, NULL);
 
     esp_ota_img_states_t ota_state;
     if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &ota_state) == ESP_OK

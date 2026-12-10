@@ -1,5 +1,6 @@
 #include "lvgl_hal.h"
 #include "pinout.h"
+#include "knomi.h"
 
 TFT_eSPI tft_gc9a01 = TFT_eSPI();
 #ifdef CST816S_SUPPORT
@@ -13,10 +14,12 @@ void usr_disp_flush(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *colo
     uint32_t h = (area->y2 - area->y1 + 1);
 
     // usr fill color
+    lvgl_stage = "flush_spi";
     tft_gc9a01.startWrite();
     tft_gc9a01.setAddrWindow(area->x1, area->y1, w, h);
     tft_gc9a01.pushColors((uint16_t *)&color_p->full, w * h, true);
     tft_gc9a01.endWrite();
+    lvgl_stage = "timer_handler";
 
     lv_disp_flush_ready(disp);
 }
@@ -25,9 +28,11 @@ void usr_disp_flush(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *colo
 void touch_idle_time_clear(void);
 void usr_touchpad_read(struct _lv_indev_drv_t * indev_drv, lv_indev_data_t * data) {
     static touch_event_t event;
+    lvgl_stage = "touch_i2c";
     if(ts_cst816s.ready()) {
         ts_cst816s.getTouch(&event);
     }
+    lvgl_stage = "timer_handler";
     if(event.finger) {
         data->state = LV_INDEV_STATE_PR;
         /*Set the coordinates*/

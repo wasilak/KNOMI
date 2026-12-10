@@ -488,6 +488,12 @@ void webserver_setup(void) {
         if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &ota_state) == ESP_OK)
             doc["app_state"] = ota_state == ESP_OTA_IMG_PENDING_VERIFY ? "pending" : "valid";
         doc["app_partition"] = esp_ota_get_running_partition()->label;
+        // screen task health: ms since its last loop, the step it is in, and
+        // the step of a freeze that made the guard restart the device
+        doc["lvgl_age_ms"] = lvgl_heartbeat_ms ? millis() - lvgl_heartbeat_ms : 0;
+        doc["lvgl_stage"] = (const char *)lvgl_stage;
+        doc["last_freeze"] = lvgl_last_freeze();
+        doc["reset_reason"] = (int)esp_reset_reason();
         String json;
         serializeJson(doc, json);
         AsyncWebServerResponse *response = request->beginResponse(200, "application/json", json);

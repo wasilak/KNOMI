@@ -81,6 +81,13 @@ wifi_auth_mode_t wifi_get_ahth_mode_from_scanned_list(void);
 
 void knomi_factory_reset(void);
 
+// LVGL task watchdog: the lvgl ui task stamps lvgl_heartbeat_ms every loop
+// and names its current step in lvgl_stage; main.cpp's guard restarts the
+// device when the loop stops and keeps the step across the restart
+extern volatile const char * lvgl_stage;
+extern volatile uint32_t lvgl_heartbeat_ms;
+const char * lvgl_last_freeze(void); // step of the freeze behind the last restart, "" if none
+
 typedef enum {
     WIFI_STATUS_ERROR, // no station ssid or connect failed
     WIFI_STATUS_CONNECTING,
