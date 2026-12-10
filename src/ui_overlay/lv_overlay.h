@@ -28,6 +28,10 @@ void lv_loop_printer_select(void);
 bool lv_printer_select_is_switching(void);
 // lv_theme_color.cpp
 lv_color_t lv_theme_color(void);
+// idle screen with clock and temperatures (lv_idle_clock.cpp)
+void lv_goto_idle_clock(void);
+bool lv_idle_clock_active(void);
+void lv_idle_clock_refresh(bool force);
 void lv_theme_update_color(lv_color_t c);
 void lv_theme_color_style(void);
 void lv_loop_theme_color_sync(void);

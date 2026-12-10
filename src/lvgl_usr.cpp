@@ -126,6 +126,7 @@ void lvgl_ui_task(void * parameter) {
         lv_loop_auto_idle(status);
         lv_loop_btn_event();
         lv_loop_theme_color_sync();
+        lv_idle_clock_refresh(false);
         lv_loop_printer_select();
 
         delay(5);
