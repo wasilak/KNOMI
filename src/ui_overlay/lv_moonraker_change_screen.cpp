@@ -276,9 +276,10 @@ void lv_loop_moonraker_change_screen_value(void) {
         if (current_layer < 0 || total_layer < 0) {
             lv_label_set_text(ui_label_printing_layer, ""); // not reported (yet) for this print
         } else {
-            char layer_buffer[32]; // up to "Layer 32767/32767 (255%)"; string_buffer[8] is too small here
-            uint8_t layer_pct = (total_layer > 0) ? (uint8_t)(current_layer * 100 / total_layer) : 0;
-            snprintf(layer_buffer, sizeof(layer_buffer), "Layer %d/%d (%d%%)", current_layer, total_layer, layer_pct);
+            // no layer % here: it differed from the big progress % above
+            // (layers vs file bytes) and read as a contradiction
+            char layer_buffer[32]; // up to "Layer 32767/32767"; string_buffer is too small here
+            snprintf(layer_buffer, sizeof(layer_buffer), "Layer %d/%d", current_layer, total_layer);
             lv_label_set_text(ui_label_printing_layer, layer_buffer);
         }
     }
