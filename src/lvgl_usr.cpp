@@ -13,6 +13,31 @@ volatile const char * lvgl_stage = "init";
 volatile uint32_t lvgl_heartbeat_ms = 0; // 0 until the task starts
 volatile uint64_t lvgl_handler_us = 0, lvgl_flush_us = 0, lvgl_flush_px = 0;
 
+// /api/screenshot: the web handler raises shot_req, the lvgl ui task renders
+// the shown screen into shot_buf (PSRAM, allocated on first use) on its next
+// loop and gives shot_done. lv_snapshot must run on the lvgl task.
+static volatile bool shot_req = false, shot_ok = false;
+static SemaphoreHandle_t shot_done = NULL;
+static uint16_t * shot_buf = NULL;
+static const uint32_t shot_size = TFT_WIDTH * TFT_HEIGHT * sizeof(lv_color_t);
+
+const uint16_t * lvgl_screenshot(uint32_t timeout_ms) {
+    if (!shot_done) return NULL; // lvgl task not started yet
+    xSemaphoreTake(shot_done, 0); // drop a stale give from a timed-out request
+    shot_req = true;
+    if (xSemaphoreTake(shot_done, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) return NULL;
+    return shot_ok ? shot_buf : NULL;
+}
+
+static void lv_loop_screenshot(void) {
+    if (!shot_req) return;
+    shot_req = false;
+    if (!shot_buf) shot_buf = (uint16_t *)heap_caps_malloc(shot_size, MALLOC_CAP_SPIRAM);
+    lv_img_dsc_t dsc;
+    shot_ok = shot_buf && lv_snapshot_take_to_buf(lv_scr_act(), LV_IMG_CF_TRUE_COLOR, &dsc, shot_buf, shot_size) == LV_RES_OK;
+    xSemaphoreGive(shot_done);
+}
+
 
 /****************** lvgl ui call function ******************/
 //
@@ -121,6 +146,8 @@ void lvgl_ui_task(void * parameter) {
     // Initialize extruder speed/length values from roller settings
     lv_btn_set_extrude(NULL);
 
+    shot_done = xSemaphoreCreateBinary();
+
     for(;;) {
         lvgl_heartbeat_ms = millis();
         // lvgl task, must run in loop first.
@@ -167,6 +194,8 @@ void lvgl_ui_task(void * parameter) {
         lv_loop_printer_select();
         lvgl_stage = "roller_fetch";
         lv_loop_roller_fetch();
+        lvgl_stage = "screenshot";
+        lv_loop_screenshot();
 
         gif_run_only_when_shown(ui_img_main_gif);
         gif_run_only_when_shown(img_welcome_gif);

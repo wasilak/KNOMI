@@ -91,6 +91,9 @@ extern volatile uint32_t lvgl_heartbeat_ms;
 extern volatile uint64_t lvgl_handler_us, lvgl_flush_us, lvgl_flush_px;
 extern uint32_t usj_conf0_at_boot; // USB_SERIAL_JTAG_CONF0 before the display init (bit 14 = USB pad enable)
 const char * lvgl_last_freeze(void); // step of the freeze behind the last restart, "" if none
+// /api/screenshot: asks the lvgl ui task to render the shown screen and waits
+// for it; returns TFT_WIDTH x TFT_HEIGHT native RGB565 pixels or NULL
+const uint16_t * lvgl_screenshot(uint32_t timeout_ms);
 
 typedef enum {
     WIFI_STATUS_ERROR, // no station ssid or connect failed

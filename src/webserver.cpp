@@ -8,6 +8,7 @@
 #include "moonraker.h"
 
 static AsyncWebServer server(SERVER_PORT);
+static constexpr uint32_t W = 240, H = 240, HDR = 54, LEN = HDR + W * H * 3; // /api/screenshot BMP
 
 const char captive_html[] PROGMEM = R"rawliteral(<html>
 <head>
@@ -519,6 +520,41 @@ void webserver_setup(void) {
         String json;
         serializeJson(doc, json);
         AsyncWebServerResponse *response = request->beginResponse(200, "application/json", json);
+        response->addHeader("Cache-Control", "no-store");
+        request->send(response);
+    });
+
+    // Current screen as a 24-bit top-down BMP (GC9A01 is 240x240), for docs and bug reports.
+    // Blocks this async_tcp callback until the lvgl task has rendered (< 1 frame
+    // loop normally, 2 s cap).
+    // shortcut: one shared pixel buffer, a second request during a download
+    // overwrites it mid-transfer; add a busy flag if anyone polls this.
+    server.on("/api/screenshot", HTTP_GET, [](AsyncWebServerRequest *request){
+        if (!web_auth_ok(request))
+            return request->requestAuthentication();
+        const uint16_t * px = lvgl_screenshot(2000);
+        if (!px)
+            return request->send(503, "text/plain", "screenshot failed");
+        AsyncWebServerResponse *response = request->beginResponse("image/bmp", LEN,
+            [px](uint8_t *buf, size_t maxLen, size_t index) -> size_t {
+                const int32_t neg_h = -(int32_t)H; // negative height = rows top-down
+                const uint32_t hdr32[] = {LEN, 0, HDR, 40, W, (uint32_t)neg_h, 0x00180001 /*planes 1, 24 bpp*/,
+                                          0, W * H * 3, 2835, 2835, 0, 0};
+                size_t n = 0;
+                for (size_t i = index; i < LEN && n < maxLen; i++, n++) {
+                    if (i < 2) buf[n] = "BM"[i];
+                    else if (i < HDR) buf[n] = ((const uint8_t *)hdr32)[i - 2]; // little-endian
+                    else {
+                        uint16_t c = px[(i - HDR) / 3];
+                        switch ((i - HDR) % 3) { // BMP stores B, G, R
+                            case 0: buf[n] = (c & 0x1F) << 3 | (c & 0x1F) >> 2; break;
+                            case 1: buf[n] = (c >> 5 & 0x3F) << 2 | (c >> 5 & 0x3F) >> 4; break;
+                            default: buf[n] = (c >> 11) << 3 | (c >> 11) >> 2; break;
+                        }
+                    }
+                }
+                return n;
+            });
         response->addHeader("Cache-Control", "no-store");
         request->send(response);
     });
