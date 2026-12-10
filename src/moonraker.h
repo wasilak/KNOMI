@@ -101,7 +101,8 @@ extern MOONRAKER moonraker;
 //   filament = print_duration / (filament_used / filament_total) - print_duration
 //   slicer   = estimated_time - print_duration
 // Methods giving <= 0 are dropped. measured = mean(file, filament);
-// left = (1 - progress) * slicer + progress * measured when both exist,
+// left = (1 - w) * slicer + w * measured when both exist, with
+// w = max(progress, (print_duration / slicer_total)^2),
 // else whichever exists. finish_s = left_s ("Done" = now + left).
 // Capped at 99 h. Returns false when nothing is known yet.
 bool moonraker_eta(const moonraker_data_t & d, uint32_t * left_s, uint32_t * finish_s);

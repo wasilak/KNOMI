@@ -27,7 +27,10 @@ void lv_loop_auto_idle(wifi_status_t status) {
         return;
     }
 
-    if ((ui_now == ui_ScreenMainGif) || (ui_now == ui_ScreenPopup) || lv_idle_clock_active()
+    // the clock is a resting screen only while it is the idle screen; with
+    // the screensaver switched on again, the timer below moves on to the GIF
+    if ((ui_now == ui_ScreenMainGif) || (ui_now == ui_ScreenPopup)
+         || (lv_idle_clock_active() && !knomi_config.screensaver_enabled)
          || (ui_now == ui_ScreenHeatingNozzle) || (ui_now == ui_ScreenHeatingBed)
          || (moonraker.data.printing) || (status != WIFI_STATUS_CONNECTED)) {
         touch_idle_sec = 0;

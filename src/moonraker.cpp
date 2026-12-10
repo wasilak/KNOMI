@@ -450,8 +450,15 @@ bool moonraker_eta(const moonraker_data_t & data, uint32_t * left_s, uint32_t * 
     double left;
     if (est_slicer > 0 && measured > 0) {
         // early on, d / p overshoots badly (slow, byte-heavy first layers:
-        // 22 h instead of 6.6 h at 3 %), so trust the slicer by (1 - p)
+        // 22 h instead of 6.6 h at 3 %), so trust the slicer by (1 - w).
+        // w grows with progress, and faster once the elapsed time eats into
+        // the slicer's total: a print slower than sliced has moved fully to
+        // the measured value by the time the slicer estimate runs out.
+        // shortcut: (d / S)^2 is a heuristic, tuned on two cases (see the
+        // commit); revisit if ETAs look off on real prints
+        double s = d / data.slicer_estimated_time;
         double w = p < 0 ? 0 : (p > 1 ? 1 : p);
+        if (s * s > w) w = s * s > 1 ? 1 : s * s;
         left = (1 - w) * est_slicer + w * measured;
     } else if (measured > 0) {
         left = measured;

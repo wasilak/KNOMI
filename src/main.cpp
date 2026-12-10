@@ -13,14 +13,20 @@
 // ota_probation_task() confirms it.
 extern "C" bool verifyRollbackLater() { return true; }
 
-#define OTA_PROBATION_STABLE_MS  30000   // connected and running this long = good
-#define OTA_PROBATION_TIMEOUT_MS 180000  // no Wi-Fi by then = roll back
+#define OTA_PROBATION_STABLE_MS  30000   // reachable and running this long = good
+#define OTA_PROBATION_TIMEOUT_MS 180000  // never reachable by then = roll back
+
+// reachable: joined the configured network, or someone is on KNOMI's own
+// AP (AP-only mode, or STA fallback while the router is down)
+static bool ota_probation_reachable(void) {
+    return wifi_get_connect_status() == WIFI_STATUS_CONNECTED || WiFi.softAPgetStationNum() > 0;
+}
 
 static void ota_probation_task(void * parameter) {
     uint32_t connected_since = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(1000));
-        if (wifi_get_connect_status() == WIFI_STATUS_CONNECTED) {
+        if (ota_probation_reachable()) {
             if (connected_since == 0) connected_since = millis();
             if (millis() - connected_since >= OTA_PROBATION_STABLE_MS) {
                 esp_ota_mark_app_valid_cancel_rollback();
@@ -30,8 +36,10 @@ static void ota_probation_task(void * parameter) {
         } else {
             connected_since = 0;
         }
-        if (millis() >= OTA_PROBATION_TIMEOUT_MS) {
-            Serial.println("OTA probation failed (no Wi-Fi), rolling back");
+        // only while unreachable: a link that came up late still gets its
+        // full stable period
+        if (connected_since == 0 && millis() >= OTA_PROBATION_TIMEOUT_MS) {
+            Serial.println("OTA probation failed (unreachable), rolling back");
             esp_ota_mark_app_invalid_rollback_and_reboot(); // reboots if a previous app exists
             esp_ota_mark_app_valid_cancel_rollback();       // none to go back to: keep this one
             vTaskDelete(NULL);
