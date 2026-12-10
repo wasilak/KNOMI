@@ -2,7 +2,8 @@
 #define LVGL_HAL_H
 
 #include <Arduino.h>
-#include <TFT_eSPI.h>
+#include "tft_setup.h"  // TFT_WIDTH / TFT_HEIGHT
+#include "lgfx_knomi.h"
 #include <SPI.h>
 #include <CST816S.h>
 

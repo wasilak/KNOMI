@@ -2,7 +2,7 @@
 #include "pinout.h"
 #include "knomi.h"
 
-TFT_eSPI tft_gc9a01 = TFT_eSPI();
+LGFX_Knomi tft_gc9a01;
 #ifdef CST816S_SUPPORT
 extern TwoWire i2c0;
 CST816S ts_cst816s = CST816S(CST816S_RST_PIN, CST816S_IRQ_PIN, &i2c0);
@@ -17,7 +17,9 @@ void usr_disp_flush(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *colo
     lvgl_stage = "flush_spi";
     tft_gc9a01.startWrite();
     tft_gc9a01.setAddrWindow(area->x1, area->y1, w, h);
-    tft_gc9a01.pushColors((uint16_t *)&color_p->full, w * h, true);
+    // LVGL buffer is native-order RGB565 (LV_COLOR_16_SWAP 0); LovyanGFX
+    // converts to the panel's byte order like TFT_eSPI's swap=true did
+    tft_gc9a01.writePixels((lgfx::rgb565_t *)&color_p->full, w * h);
     tft_gc9a01.endWrite();
     lvgl_stage = "timer_handler";
 
@@ -118,11 +120,10 @@ void lvgl_hal_init(void) {
 
     // display
     lvgl_stage = "init_tft_spi";
-    tft_gc9a01.begin();
-    tft_gc9a01.invertDisplay(1);
+    tft_gc9a01.init();  // inversion comes from LGFX_Knomi's panel config
     // tft_gc9a01.setRotation(2);
 
-    tft_gc9a01.fillScreen(TFT_BLACK);
+    tft_gc9a01.fillScreen(0);
     tft_backlight_init();
     delay(50);
     tft_set_backlight(16);
