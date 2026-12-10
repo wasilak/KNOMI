@@ -45,6 +45,8 @@ void MOONRAKER::clear_work(void) {
     z_layer_candidate = -1;
     z_total_layer = -1;
     last_metadata_try_ms = 0;
+    m73_seen = false;
+    m73_progress = 0;
 }
 
 void MOONRAKER::request_reset(void) {
@@ -188,6 +190,7 @@ void MOONRAKER::get_status(void) {
         "&gcode_macro _KNOMI_STATUS"
         "&print_stats=state,filename,print_duration,filament_used,info"
         "&virtual_sdcard=progress,file_position"
+        "&display_status=progress"
         "&toolhead=position"
         "&heater_bed=temperature,target"
         "&" + tool_object(knomi_config.printers[knomi_config.active_printer].tool) + "=temperature,target";
@@ -259,6 +262,8 @@ void MOONRAKER::update_progress(JsonObject status) {
         z_layer_candidate = -1;
         z_total_layer = -1;
         last_metadata_try_ms = 0;
+        m73_seen = false;
+        m73_progress = 0;
     }
     strlcpy(work.file_path, path_only_gcode(filename.c_str()), sizeof(work.file_path));
 
@@ -282,8 +287,21 @@ void MOONRAKER::update_progress(JsonObject status) {
     }
     if (progress < 0) progress = 0;
     if (progress > 1) progress = 1;
-    work.progress_f = progress;
+    work.progress_f = progress; // the ETA model was tuned on this one
     work.progress = (uint8_t)lroundf(progress * 100);
+
+    // shown %: the slicer's time-based M73 when the file has it (Orca does),
+    // since bytes run ahead of time on slow first layers. Klipper reports M73
+    // in display_status, but falls back to virtual_sdcard's progress when
+    // there is none (or after a pause), so a value that differs once marks
+    // this print as M73; then the last M73 value is kept through fallbacks.
+    float sd = status["virtual_sdcard"]["progress"].as<float>();
+    float ds = status["display_status"]["progress"].as<float>();
+    if (fabsf(ds - sd) > 0.0005f) {
+        m73_seen = true;
+        m73_progress = ds;
+    }
+    if (m73_seen) work.progress = (uint8_t)lroundf(constrain(m73_progress, 0.0f, 1.0f) * 100);
 
     work.print_duration = (uint32_t)status["print_stats"]["print_duration"].as<double>();
     work.filament_used = status["print_stats"]["filament_used"].as<float>();

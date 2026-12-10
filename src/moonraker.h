@@ -13,8 +13,8 @@ typedef struct {
     int16_t bed_target;
     int16_t nozzle_actual;
     int16_t nozzle_target;
-    uint8_t progress;  // 0-100, file-relative like Mainsail's default
-    float progress_f;  // 0.0-1.0, same value unrounded (ETA math needs it)
+    uint8_t progress;  // 0-100 shown: slicer M73 if the file has it, else file-relative
+    float progress_f;  // 0.0-1.0 file-relative (Mainsail's default), for the ETA math
     char file_path[128]; // name without the path; the web card ellipsizes it
     int16_t current_layer; // -1 when the slicer/macro never reported layer info for this print
     int16_t total_layer;
@@ -86,6 +86,8 @@ class MOONRAKER {
         // printed at their own height (979 vs 646 on a real print)
         int16_t z_total_layer;
         uint32_t last_metadata_try_ms;
+        bool m73_seen;          // this print's file sends M73 (display_status != virtual_sdcard)
+        float m73_progress;     // last M73 value, 0.0-1.0
         // keep-alive connection for the status poll (moonraker_task only)
         HTTPClient poll_http;
         WiFiClient poll_conn;
