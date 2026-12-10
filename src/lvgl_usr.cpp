@@ -1,5 +1,6 @@
 #include <stdio.h> // sprintf
 #include <Arduino.h>
+#include "esp_timer.h"
 
 #include "lvgl_hal.h"
 #include "lvgl_usr.h"
@@ -10,6 +11,7 @@
 
 volatile const char * lvgl_stage = "init";
 volatile uint32_t lvgl_heartbeat_ms = 0; // 0 until the task starts
+volatile uint64_t lvgl_handler_us = 0, lvgl_flush_us = 0, lvgl_flush_px = 0;
 
 
 /****************** lvgl ui call function ******************/
@@ -45,6 +47,18 @@ void lv_roller_set_extrude(lv_event_t * e) {
 /***********************************************************/
 
 
+// GIFs keep decoding on screens that are not shown (~15-20 % of the lvgl
+// task with nothing on the panel changing): run their timers only while
+// their screen is the active one
+static lv_obj_t * img_welcome_gif = NULL;
+static void gif_run_only_when_shown(lv_obj_t * obj) {
+    if (obj == NULL) return;
+    lv_gif_t * gif = (lv_gif_t *)obj;
+    if (gif->timer == NULL) return;
+    if (lv_obj_get_screen(obj) == lv_scr_act()) lv_timer_resume(gif->timer);
+    else lv_timer_pause(gif->timer);
+}
+
 void lv_popup_warning(const char * warning, bool clickable);
 void lv_popup_remove(lv_event_t * e) ;
 // lvgl ui
@@ -75,7 +89,7 @@ void lvgl_ui_task(void * parameter) {
     lv_obj_align(ui_img_main_gif, LV_ALIGN_CENTER, 0, 0);
 
     // Add welcome gif
-    lv_obj_t * img_welcome_gif = lv_gif_create(ui_ScreenWelcome);
+    img_welcome_gif = lv_gif_create(ui_ScreenWelcome);
     lv_gif_set_src(img_welcome_gif, &gif_welcome);
     lv_obj_align(img_welcome_gif, LV_ALIGN_CENTER, 0, -36);
 
@@ -111,7 +125,9 @@ void lvgl_ui_task(void * parameter) {
         lvgl_heartbeat_ms = millis();
         // lvgl task, must run in loop first.
         lvgl_stage = "timer_handler";
+        int64_t t0 = esp_timer_get_time();
         lv_timer_handler();
+        lvgl_handler_us += esp_timer_get_time() - t0;
 
         wifi_status_t status = wifi_get_connect_status();
 

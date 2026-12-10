@@ -2,6 +2,7 @@
 #include "pinout.h"
 #include "knomi.h"
 #include "soc/usb_serial_jtag_reg.h"
+#include "esp_timer.h"
 
 LGFX_Knomi tft_gc9a01;
 #ifdef CST816S_SUPPORT
@@ -16,12 +17,15 @@ void usr_disp_flush(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *colo
 
     // usr fill color
     lvgl_stage = "flush_spi";
+    int64_t t0 = esp_timer_get_time();
     tft_gc9a01.startWrite();
     tft_gc9a01.setAddrWindow(area->x1, area->y1, w, h);
     // LVGL buffer is native-order RGB565 (LV_COLOR_16_SWAP 0); LovyanGFX
     // converts to the panel's byte order like TFT_eSPI's swap=true did
     tft_gc9a01.writePixels((lgfx::rgb565_t *)&color_p->full, w * h);
     tft_gc9a01.endWrite();
+    lvgl_flush_us += esp_timer_get_time() - t0;
+    lvgl_flush_px += w * h;
     lvgl_stage = "timer_handler";
 
     lv_disp_flush_ready(disp);

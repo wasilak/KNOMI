@@ -86,6 +86,9 @@ void knomi_factory_reset(void);
 // device when the loop stops and keeps the step across the restart
 extern volatile const char * lvgl_stage;
 extern volatile uint32_t lvgl_heartbeat_ms;
+// perf counters (cumulative, read by /api/status): time inside
+// lv_timer_handler(), time and pixels in the display flush
+extern volatile uint64_t lvgl_handler_us, lvgl_flush_us, lvgl_flush_px;
 extern uint32_t usj_conf0_at_boot; // USB_SERIAL_JTAG_CONF0 before the display init (bit 14 = USB pad enable)
 const char * lvgl_last_freeze(void); // step of the freeze behind the last restart, "" if none
 

@@ -495,6 +495,27 @@ void webserver_setup(void) {
         doc["last_freeze"] = lvgl_last_freeze();
         doc["reset_reason"] = (int)esp_reset_reason();
         doc["usj_conf0"] = usj_conf0_at_boot;
+        // perf since the previous /api/status call: share of wall time in
+        // lv_timer_handler (render + flush) and in the flush alone, flushed
+        // frames (in full-screen equivalents) per second
+        static int64_t prev_t = 0;
+        static uint64_t prev_h = 0, prev_f = 0, prev_px = 0;
+        int64_t now = esp_timer_get_time();
+        uint64_t h = lvgl_handler_us, f = lvgl_flush_us, px = lvgl_flush_px;
+        if (prev_t && now > prev_t) {
+            double dt = (double)(now - prev_t);
+            doc["lvgl_busy_pct"] = (int)(100.0 * (h - prev_h) / dt);
+            doc["flush_busy_pct"] = (int)(100.0 * (f - prev_f) / dt);
+            doc["fps"] = (int)((px - prev_px) / (240.0 * 240.0) / (dt / 1e6) * 10) / 10.0;
+        }
+        prev_t = now; prev_h = h; prev_f = f; prev_px = px;
+        doc["heap_min_kb"] = ESP.getMinFreeHeap() / 1024;
+        doc["heap_int_largest_kb"] = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024;
+        JsonObject stack = doc["stack_free"].to<JsonObject>();
+        for (const char * n : {"lvgl ui", "wifi", "moonraker", "moonraker post", "lis2dw12", "async_tcp"}) {
+            TaskHandle_t t = xTaskGetHandle(n);
+            if (t) stack[n] = uxTaskGetStackHighWaterMark(t);
+        }
         String json;
         serializeJson(doc, json);
         AsyncWebServerResponse *response = request->beginResponse(200, "application/json", json);
