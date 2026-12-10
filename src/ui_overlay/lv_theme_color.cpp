@@ -99,4 +99,7 @@ void lv_theme_color_style(void) {
     for (uint16_t i = 0; i < ACOUNT(arc_obj); i++) {
         lv_obj_set_style_arc_color(arc_obj[i], lv_theme_color(), LV_PART_INDICATOR | LV_STATE_DEFAULT);
     }
+    // printing screen: time left in the theme color, warm yellow by default
+    lv_obj_set_style_text_color(ui_label_printing_eta, opa ? lv_theme_color() : lv_color_hex(0xFFD164),
+                                LV_PART_MAIN | LV_STATE_DEFAULT);
 }

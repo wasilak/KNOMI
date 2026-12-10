@@ -19,7 +19,7 @@ void ui_ScreenPrinting_screen_init(void)
     lv_obj_set_y(ui_label_printing_progress, 50);
     lv_obj_set_align(ui_label_printing_progress, LV_ALIGN_TOP_MID);
     lv_label_set_text(ui_label_printing_progress, "0%");
-    lv_obj_set_style_text_color(ui_label_printing_progress, lv_color_hex(0xFFD164), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(ui_label_printing_progress, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_label_printing_progress, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_label_printing_progress, &ui_font_InterSemiBold48, LV_PART_MAIN | LV_STATE_DEFAULT);
 
@@ -34,15 +34,28 @@ void ui_ScreenPrinting_screen_init(void)
     lv_arc_set_value(ui_arc_printing_progress, 1);
     lv_arc_set_bg_angles(ui_arc_printing_progress, 0, 360);
     lv_arc_set_rotation(ui_arc_printing_progress, 270);
-    lv_obj_set_style_arc_color(ui_arc_printing_progress, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_arc_opa(ui_arc_printing_progress, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // dark track under the unfilled part; 12 px ring (was 20 px, no track)
+    // leaves an inner radius of ~94 px so the text below fits inside it
+    lv_obj_set_style_arc_color(ui_arc_printing_progress, lv_color_hex(0x2A2140), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_arc_opa(ui_arc_printing_progress, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_arc_width(ui_arc_printing_progress, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_set_style_arc_color(ui_arc_printing_progress, lv_color_hex(0xC02F30), LV_PART_INDICATOR | LV_STATE_DEFAULT);
     lv_obj_set_style_arc_opa(ui_arc_printing_progress, 255, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-    lv_obj_set_style_arc_width(ui_arc_printing_progress, 20, LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    lv_obj_set_style_arc_width(ui_arc_printing_progress, 12, LV_PART_INDICATOR | LV_STATE_DEFAULT);
 
     lv_obj_set_style_bg_color(ui_arc_printing_progress, lv_color_hex(0xFFFFFF), LV_PART_KNOB | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_arc_printing_progress, 0, LV_PART_KNOB | LV_STATE_DEFAULT);
+
+    // nozzle / bed temperatures, between the percentage and the layer line
+    ui_label_printing_temps = lv_label_create(ui_ScreenPrinting);
+    lv_obj_set_width(ui_label_printing_temps, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_label_printing_temps, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_align(ui_label_printing_temps, LV_ALIGN_CENTER);
+    lv_obj_set_y(ui_label_printing_temps, 4);
+    lv_label_set_text(ui_label_printing_temps, "");
+    lv_obj_set_style_text_color(ui_label_printing_temps, lv_color_hex(0xDDDDDD), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_label_printing_temps, &ui_font_InterSemiBold16, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     // Layer N/M - replaces the X/Y/Z accelerometer vibration sliders that used
     // to sit here: live vibration readout wasn't useful info to have on the
@@ -52,7 +65,7 @@ void ui_ScreenPrinting_screen_init(void)
     lv_obj_set_width(ui_label_printing_layer, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_label_printing_layer, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_align(ui_label_printing_layer, LV_ALIGN_CENTER);
-    lv_obj_set_y(ui_label_printing_layer, 32);
+    lv_obj_set_y(ui_label_printing_layer, 24);
     lv_label_set_text(ui_label_printing_layer, "");
     lv_obj_set_style_text_color(ui_label_printing_layer, lv_color_hex(0xAAAAAA), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_label_printing_layer, &ui_font_InterSemiBold14, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -63,7 +76,7 @@ void ui_ScreenPrinting_screen_init(void)
     lv_obj_set_width(ui_label_printing_eta, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_label_printing_eta, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_align(ui_label_printing_eta, LV_ALIGN_CENTER);
-    lv_obj_set_y(ui_label_printing_eta, 54);
+    lv_obj_set_y(ui_label_printing_eta, 48);
     lv_label_set_text(ui_label_printing_eta, "");
     lv_obj_set_style_text_color(ui_label_printing_eta, lv_color_hex(0xFFD164), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_label_printing_eta, &ui_font_InterSemiBold20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -73,7 +86,8 @@ void ui_ScreenPrinting_screen_init(void)
     lv_obj_set_width(ui_label_printing_finish, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_label_printing_finish, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_align(ui_label_printing_finish, LV_ALIGN_CENTER);
-    lv_obj_set_y(ui_label_printing_finish, 80);
+    lv_obj_set_y(ui_label_printing_finish, 72);
+    lv_obj_set_style_text_color(ui_label_printing_finish, lv_color_hex(0xAAAAAA), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_label_set_text(ui_label_printing_finish, "");
     lv_obj_set_style_text_font(ui_label_printing_finish, &ui_font_InterSemiBold16, LV_PART_MAIN | LV_STATE_DEFAULT);
 

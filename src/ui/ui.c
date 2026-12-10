@@ -112,6 +112,7 @@ lv_obj_t * ui_ScreenPrinting;
 lv_obj_t * ui_label_printing_progress;
 lv_obj_t * ui_arc_printing_progress;
 lv_obj_t * ui_label_printing_layer;
+lv_obj_t * ui_label_printing_temps;
 lv_obj_t * ui_label_printing_eta;
 lv_obj_t * ui_label_printing_finish;
 lv_obj_t * ui_arc_bg_1;

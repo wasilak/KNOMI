@@ -247,6 +247,15 @@ void lv_loop_moonraker_change_screen_value(void) {
         lv_label_set_text(ui_label_temp_bed_actual, string_buffer);
         lv_label_set_text(ui_label_heating_bed_actual, string_buffer);
     }
+    // printing screen: nozzle / bed line
+    static int16_t shown_nozzle = INT16_MIN, shown_bed = INT16_MIN;
+    if (shown_nozzle != moonraker.data.nozzle_actual || shown_bed != moonraker.data.bed_actual) {
+        shown_nozzle = moonraker.data.nozzle_actual;
+        shown_bed = moonraker.data.bed_actual;
+        char temps_buffer[32];
+        snprintf(temps_buffer, sizeof(temps_buffer), "%d℃ / %d℃", shown_nozzle, shown_bed);
+        lv_label_set_text(ui_label_printing_temps, temps_buffer);
+    }
     // progress
     static uint8_t progress;
     if (progress != moonraker.data.progress) {
@@ -275,9 +284,18 @@ void lv_loop_moonraker_change_screen_value(void) {
     static float eta_progress = -1;
     static uint32_t eta_duration = 0xFFFFFFFF;
     static uint32_t eta_refresh_ms = 0;
+    static bool eta_paused = false;
+    if (moonraker.data.printing && moonraker.data.pause) {
+        if (!eta_paused) {
+            eta_paused = true;
+            lv_label_set_text(ui_label_printing_eta, "Paused");
+            lv_label_set_text(ui_label_printing_finish, "");
+        }
     // print_duration stops during a pause; refresh anyway so "Done" moves
-    if (moonraker.data.printing && (eta_progress != moonraker.data.progress_f || eta_duration != moonraker.data.print_duration
+    } else if (moonraker.data.printing && (eta_paused || eta_progress != moonraker.data.progress_f
+                                    || eta_duration != moonraker.data.print_duration
                                     || millis() - eta_refresh_ms > 30000)) {
+        eta_paused = false;
         eta_refresh_ms = millis();
         eta_progress = moonraker.data.progress_f;
         eta_duration = moonraker.data.print_duration;
@@ -309,6 +327,7 @@ void lv_loop_moonraker_change_screen_value(void) {
         lv_label_set_text(ui_label_printing_finish, "");
         eta_progress = -1;
         eta_duration = 0xFFFFFFFF;
+        eta_paused = false;
     }
 
     if ((moonraker.data.nozzle_target != 0) && (lv_scr_act() == ui_ScreenHeatingNozzle)) {

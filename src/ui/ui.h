@@ -111,6 +111,7 @@ extern lv_obj_t * ui_ScreenPrinting;
 extern lv_obj_t * ui_label_printing_progress;
 extern lv_obj_t * ui_arc_printing_progress;
 extern lv_obj_t * ui_label_printing_layer;
+extern lv_obj_t * ui_label_printing_temps;
 extern lv_obj_t * ui_label_printing_eta;
 extern lv_obj_t * ui_label_printing_finish;
 extern lv_obj_t * ui_arc_bg_1;
