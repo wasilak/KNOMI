@@ -120,6 +120,15 @@ void lvgl_hal_init(void) {
 
     // display
     lvgl_stage = "init_tft_spi";
+    // hardware reset as TFT_eSPI did it: after power-on the GC9A01 ignores
+    // commands sent sooner than ~120 ms after reset
+    pinMode(GC9A01_RST_PIN, OUTPUT);
+    digitalWrite(GC9A01_RST_PIN, HIGH);
+    delay(5);
+    digitalWrite(GC9A01_RST_PIN, LOW);
+    delay(20);
+    digitalWrite(GC9A01_RST_PIN, HIGH);
+    delay(150);
     tft_gc9a01.init();  // inversion comes from LGFX_Knomi's panel config
     // tft_gc9a01.setRotation(2);
 

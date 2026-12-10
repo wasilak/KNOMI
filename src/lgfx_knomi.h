@@ -34,7 +34,9 @@ public:
         {
             auto cfg = panel.config();
             cfg.pin_cs = GC9A01_CS_PIN;
-            cfg.pin_rst = GC9A01_RST_PIN;
+            // reset done in lvgl_hal_init() with TFT_eSPI's timing: LovyanGFX
+            // waits only 64 ms after reset and a freshly powered panel stays dark
+            cfg.pin_rst = -1;
             cfg.pin_busy = -1;
             cfg.panel_width = 240;
             cfg.panel_height = 240;
