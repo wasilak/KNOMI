@@ -5,7 +5,7 @@
 
 /*!
  *  @param  symbol
- *          "+": extrude
+ *          "": extrude
  *          "-": retract
  */
 void extruder_action(const char* symbol) {
@@ -17,14 +17,17 @@ void extruder_action(const char* symbol) {
     const int16_t speed[] = {
         EXTRUDE_MM_S_0, EXTRUDE_MM_S_1, EXTRUDE_MM_S_2, EXTRUDE_MM_S_3, EXTRUDE_MM_S_4
     };
-    moonraker.post_gcode_to_queue("M83");
-    char buf[100];
-    sprintf(buf, "G1 E%s%d F%d", symbol, length[len_id], MMS_TO_MMM(speed[speed_id]));
+    // one script ("%0A" = newline): no gap between M83 and the move, and the
+    // printer's extrusion mode is restored afterwards
+    char buf[160];
+    snprintf(buf, sizeof(buf),
+        "SAVE_GCODE_STATE NAME=_KNOMI_EXTRUDE%%0AM83%%0AG1 E%s%d F%d%%0ARESTORE_GCODE_STATE NAME=_KNOMI_EXTRUDE",
+        symbol, length[len_id], MMS_TO_MMM(speed[speed_id]));
     moonraker.post_gcode_to_queue(buf);
 }
 
 void lv_btn_extruder_extrude(lv_event_t * e) {
-    extruder_action("+");
+    extruder_action(""); // no "+": a query string decodes it to a space
 }
 void lv_btn_extruder_retract(lv_event_t * e) {
     extruder_action("-");
