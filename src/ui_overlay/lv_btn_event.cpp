@@ -5,7 +5,7 @@
 #include "button.h"
 
 void lv_btn_init(void) {
-    Button_Init(BOOT_PIN);
+    Button_Init(KNOMI_BOOT_PIN);
 }
 
 // the scan finishes on the wifi task; the labels are updated here, on the
@@ -32,7 +32,7 @@ static void lv_test_wifi_ssid_poll(void) {
 
 void lv_loop_btn_event(void) {
     lv_test_wifi_ssid_poll();
-    v_btn_t btn = Button_GetAction(BOOT_PIN);
+    v_btn_t btn = Button_GetAction(KNOMI_BOOT_PIN);
 
     if (btn != BTN_IDLE) {
         Serial.print("btn: ");

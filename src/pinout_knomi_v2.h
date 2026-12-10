@@ -1,7 +1,7 @@
 #ifndef PINOUT_KNOMI_V2_H
 #define PINOUT_KNOMI_V2_H
 
-#define BOOT_PIN     0
+#define KNOMI_BOOT_PIN 0
 
 // common i2c
 #define I2C0_SUPPORT

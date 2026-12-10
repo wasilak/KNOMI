@@ -1,7 +1,7 @@
 #ifndef PINOUT_KNOMI_V1_H
 #define PINOUT_KNOMI_V1_H
 
-#define BOOT_PIN     0
+#define KNOMI_BOOT_PIN 0
 
 // knomi v1
 #define GC9A01_MOSI_PIN 23 // In some display driver board, it might be written as "SDA" and so on.
